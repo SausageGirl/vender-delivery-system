@@ -33,6 +33,8 @@ interface PlanRow {
   tb_plan: number;
   td_stock_lg: number;
   tb_stock_lg: number;
+  td_ng: number;
+  tb_ng: number;
   updated_at: string | Date;
 }
 
@@ -123,7 +125,7 @@ async function fetchDailyWithQuery(
        ORDER BY display_order ASC, id ASC`,
     ),
     query<PlanRow>(
-      `SELECT delivery_date, td_plan, tb_plan, td_stock_lg, tb_stock_lg, updated_at
+      `SELECT delivery_date, td_plan, tb_plan, td_stock_lg, tb_stock_lg, td_ng, tb_ng, updated_at
        FROM daily_plans
        WHERE delivery_date = $1`,
       [date],
@@ -158,6 +160,8 @@ async function fetchDailyWithQuery(
         tbPlan: Number(planRows[0].tb_plan),
         tdStockLg: Number(planRows[0].td_stock_lg ?? 0),
         tbStockLg: Number(planRows[0].tb_stock_lg ?? 0),
+        tdNg: Number(planRows[0].td_ng ?? 0),
+        tbNg: Number(planRows[0].tb_ng ?? 0),
         updatedAt: toIsoString(planRows[0].updated_at),
       }
     : {
@@ -166,6 +170,8 @@ async function fetchDailyWithQuery(
         tbPlan: 0,
         tdStockLg: 0,
         tbStockLg: 0,
+        tdNg: 0,
+        tbNg: 0,
         updatedAt: null,
       };
   const trips = attachRunningGaps(plan, tripRows.map(mapTrip));
@@ -193,6 +199,8 @@ export async function upsertDailyPlan(input: {
   tbPlan: unknown;
   tdStockLg?: unknown;
   tbStockLg?: unknown;
+  tdNg?: unknown;
+  tbNg?: unknown;
 }): Promise<DailyDataResponse> {
   if (typeof input.date !== "string" || !isValidIsoDate(input.date)) {
     throw new DomainError("รูปแบบวันที่ไม่ถูกต้อง (ต้องเป็น YYYY-MM-DD)", 400);
@@ -202,6 +210,8 @@ export async function upsertDailyPlan(input: {
     input.tbPlan,
     input.tdStockLg ?? 0,
     input.tbStockLg ?? 0,
+    input.tdNg ?? 0,
+    input.tbNg ?? 0,
   );
   if (!validated.ok) {
     throw new DomainError(validated.error, 400);
@@ -209,13 +219,15 @@ export async function upsertDailyPlan(input: {
 
   return withTransaction(async (query) => {
     await query(
-      `INSERT INTO daily_plans (delivery_date, td_plan, tb_plan, td_stock_lg, tb_stock_lg, updated_at)
-       VALUES ($1, $2, $3, $4, $5, NOW())
+      `INSERT INTO daily_plans (delivery_date, td_plan, tb_plan, td_stock_lg, tb_stock_lg, td_ng, tb_ng, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())
        ON CONFLICT (delivery_date)
        DO UPDATE SET td_plan = EXCLUDED.td_plan,
                      tb_plan = EXCLUDED.tb_plan,
                      td_stock_lg = EXCLUDED.td_stock_lg,
                      tb_stock_lg = EXCLUDED.tb_stock_lg,
+                     td_ng = EXCLUDED.td_ng,
+                     tb_ng = EXCLUDED.tb_ng,
                      updated_at = NOW()`,
       [
         input.date,
@@ -223,6 +235,8 @@ export async function upsertDailyPlan(input: {
         validated.tbPlan,
         validated.tdStockLg,
         validated.tbStockLg,
+        validated.tdNg,
+        validated.tbNg,
       ],
     );
     return fetchDailyWithQuery(query, input.date as string);

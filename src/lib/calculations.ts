@@ -167,14 +167,26 @@ export function validatePlanQuantities(
   tbPlan: unknown,
   tdStockLg: unknown = 0,
   tbStockLg: unknown = 0,
+  tdNg: unknown = 0,
+  tbNg: unknown = 0,
 ):
-  | { ok: true; tdPlan: number; tbPlan: number; tdStockLg: number; tbStockLg: number }
+  | {
+      ok: true;
+      tdPlan: number;
+      tbPlan: number;
+      tdStockLg: number;
+      tbStockLg: number;
+      tdNg: number;
+      tbNg: number;
+    }
   | { ok: false; error: string } {
   const fields: Array<{ label: string; value: unknown }> = [
     { label: "แผน TD", value: tdPlan },
     { label: "แผน TB", value: tbPlan },
     { label: "Stock LG (TD)", value: tdStockLg },
     { label: "Stock LG (TB)", value: tbStockLg },
+    { label: "NG งานเสีย (TD)", value: tdNg },
+    { label: "NG งานเสีย (TB)", value: tbNg },
   ];
   for (const field of fields) {
     if (
@@ -195,6 +207,8 @@ export function validatePlanQuantities(
     tbPlan: tbPlan as number,
     tdStockLg: tdStockLg as number,
     tbStockLg: tbStockLg as number,
+    tdNg: tdNg as number,
+    tbNg: tbNg as number,
   };
 }
 
@@ -218,10 +232,11 @@ export function sanitizeDepartureTime(value: unknown): string {
 export function computePartStatus(
   plan: number,
   stockLg: number,
+  ng: number,
   delivered: number,
 ): DeliveryStatus {
-  const covered = stockLg + delivered;
-  if (plan > 0 && covered >= plan) return "completed";
+  const effectiveGood = stockLg + delivered - ng;
+  if (plan > 0 && effectiveGood >= plan) return "completed";
   if (delivered <= 0) return "waiting";
   if (plan <= 0 && delivered > 0) return "completed";
   return "in_progress";
@@ -230,11 +245,12 @@ export function computePartStatus(
 export function computeProgressPct(
   plan: number,
   stockLg: number,
+  ng: number,
   delivered: number,
 ): number {
-  const covered = stockLg + delivered;
-  if (plan <= 0) return covered > 0 ? 100 : 0;
-  return Math.round((covered / plan) * 1000) / 10;
+  const effectiveGood = Math.max(0, stockLg + delivered - ng);
+  if (plan <= 0) return effectiveGood > 0 ? 100 : 0;
+  return Math.round((effectiveGood / plan) * 1000) / 10;
 }
 
 export function computeTruckStatus(trips: DeliveryTrip[]): DeliveryStatus {
@@ -249,8 +265,8 @@ export function attachRunningGaps(
   plan: DailyPlan,
   trips: DeliveryTrip[],
 ): DeliveryTrip[] {
-  let runningGapTd = plan.tdStockLg - plan.tdPlan;
-  let runningGapTb = plan.tbStockLg - plan.tbPlan;
+  let runningGapTd = plan.tdStockLg - plan.tdNg - plan.tdPlan;
+  let runningGapTb = plan.tbStockLg - plan.tbNg - plan.tbPlan;
   return trips.map((trip) => {
     runningGapTd += trip.tdQty;
     runningGapTb += trip.tbQty;
@@ -280,8 +296,12 @@ export function computeDailySummary(
   const tbStockLg = plan.tbStockLg;
   const totalStockLg = tdStockLg + tbStockLg;
 
-  const tdNetToDeliver = Math.max(0, tdPlan - tdStockLg);
-  const tbNetToDeliver = Math.max(0, tbPlan - tbStockLg);
+  const tdNg = plan.tdNg;
+  const tbNg = plan.tbNg;
+  const totalNg = tdNg + tbNg;
+
+  const tdNetToDeliver = Math.max(0, tdPlan - tdStockLg + tdNg);
+  const tbNetToDeliver = Math.max(0, tbPlan - tbStockLg + tbNg);
   const totalNetToDeliver = tdNetToDeliver + tbNetToDeliver;
 
   let tdDelivered = 0;
@@ -300,14 +320,14 @@ export function computeDailySummary(
 
   const totalDelivered = tdDelivered + tbDelivered;
 
-  // Signed Excel-style Gap: Stock LG + Delivered - Total Plan
+  // Signed Gap: Stock LG + Delivered - NG - Total Plan
   // Negative means remaining shortage; 0 or positive means plan completed / surplus
-  const tdGap = tdStockLg + tdDelivered - tdPlan;
-  const tbGap = tbStockLg + tbDelivered - tbPlan;
-  const totalGap = totalStockLg + totalDelivered - totalPlan;
+  const tdGap = tdStockLg + tdDelivered - tdNg - tdPlan;
+  const tbGap = tbStockLg + tbDelivered - tbNg - tbPlan;
+  const totalGap = totalStockLg + totalDelivered - totalNg - totalPlan;
 
-  const tdStatus = computePartStatus(tdPlan, tdStockLg, tdDelivered);
-  const tbStatus = computePartStatus(tbPlan, tbStockLg, tbDelivered);
+  const tdStatus = computePartStatus(tdPlan, tdStockLg, tdNg, tdDelivered);
+  const tbStatus = computePartStatus(tbPlan, tbStockLg, tbNg, tbDelivered);
 
   let overallStatus: DeliveryStatus;
   if (totalPlan > 0 && tdGap >= 0 && tbGap >= 0) {
@@ -363,6 +383,9 @@ export function computeDailySummary(
     tdStockLg,
     tbStockLg,
     totalStockLg,
+    tdNg,
+    tbNg,
+    totalNg,
     tdNetToDeliver,
     tbNetToDeliver,
     totalNetToDeliver,
@@ -372,9 +395,9 @@ export function computeDailySummary(
     tdGap,
     tbGap,
     totalGap,
-    tdProgressPct: computeProgressPct(tdPlan, tdStockLg, tdDelivered),
-    tbProgressPct: computeProgressPct(tbPlan, tbStockLg, tbDelivered),
-    totalProgressPct: computeProgressPct(totalPlan, totalStockLg, totalDelivered),
+    tdProgressPct: computeProgressPct(tdPlan, tdStockLg, tdNg, tdDelivered),
+    tbProgressPct: computeProgressPct(tbPlan, tbStockLg, tbNg, tbDelivered),
+    totalProgressPct: computeProgressPct(totalPlan, totalStockLg, totalNg, totalDelivered),
     tdStatus,
     tbStatus,
     overallStatus,

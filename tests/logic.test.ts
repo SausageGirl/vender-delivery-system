@@ -32,17 +32,31 @@ test("trip quantity validation allows free non-negative integers per round witho
   assert.equal(validateTripQuantities(10.5, 10).ok, false);
 });
 
-test("plan and Stock LG validation enforces non-negative bounded integers", () => {
+test("plan, Stock LG, and NG validation enforces non-negative bounded integers", () => {
+  assert.deepEqual(validatePlanQuantities(1000, 268, 800, 176, 50, 12), {
+    ok: true,
+    tdPlan: 1000,
+    tbPlan: 268,
+    tdStockLg: 800,
+    tbStockLg: 176,
+    tdNg: 50,
+    tbNg: 12,
+  });
   assert.deepEqual(validatePlanQuantities(1000, 268, 800, 176), {
     ok: true,
     tdPlan: 1000,
     tbPlan: 268,
     tdStockLg: 800,
     tbStockLg: 176,
+    tdNg: 0,
+    tbNg: 0,
   });
-  assert.equal(validatePlanQuantities(-1, 100, 0, 0).ok, false);
-  assert.equal(validatePlanQuantities(100, 100, -5, 0).ok, false);
-  assert.equal(validatePlanQuantities(100, 100001, 0, 0).ok, false);
+  assert.equal(validatePlanQuantities(-1, 100, 0, 0, 0, 0).ok, false);
+  assert.equal(validatePlanQuantities(100, 100, -5, 0, 0, 0).ok, false);
+  assert.equal(validatePlanQuantities(100, 100, 0, 0, -1, 0).ok, false);
+  assert.equal(validatePlanQuantities(100, 100, 0, 0, 0, -3).ok, false);
+  assert.equal(validatePlanQuantities(100, 100001, 0, 0, 0, 0).ok, false);
+  assert.equal(validatePlanQuantities(100, 100, 0, 0, 100001, 0).ok, false);
 });
 
 test("trip status defaults and quick toggle cycle", () => {
@@ -53,112 +67,114 @@ test("trip status defaults and quick toggle cycle", () => {
   assert.equal(nextTripStatus("completed"), "waiting");
 });
 
-test("Stock LG math matches user prompt (Plan 1000, Stock LG 800 => need 200) and Excel sheet exactly", () => {
+test("NG math: Plan 1000, Stock LG 800, NG 50 => ต้องส่งเพิ่ม 250, Gap -250 -> 0 after delivering 250", () => {
   const trucks = SEEDED_TRUCKS.map((t) => ({ ...t }));
+  const planWithNg = {
+    deliveryDate: "2026-11-30",
+    tdPlan: 1000,
+    tbPlan: 0,
+    tdStockLg: 800,
+    tbStockLg: 0,
+    tdNg: 50,
+    tbNg: 0,
+    updatedAt: null,
+  };
 
-  // User prompt example: Plan 1000, Stock LG 800 => needs 200 to complete (Gap = -200)
-  const beforeDelivery = computeDailySummary(
+  // Before deliveries: effective good = 800 - 50 = 750, need 250, Gap = -250
+  const before = computeDailySummary(planWithNg, trucks, []);
+  assert.equal(before.tdNg, 50);
+  assert.equal(before.totalNg, 50);
+  assert.equal(before.tdNetToDeliver, 250);
+  assert.equal(before.tdGap, -250);
+  assert.equal(before.tdProgressPct, 75);
+  assert.equal(before.tdStatus, "waiting");
+
+  // Deliver 100 then 150 (= 250 total) => running gaps: -150 -> 0, daily Gap = 0, status = completed
+  const rawTrips = [
+    {
+      id: 1,
+      deliveryDate: "2026-11-30",
+      tripNumber: 1,
+      truckId: 1,
+      driverName: "นายสุวิทย์",
+      licensePlate: "72-5853",
+      tdQty: 100,
+      tbQty: 0,
+      totalQty: 100,
+      remainingCapacity: 0,
+      runningGapTd: 0,
+      runningGapTb: 0,
+      departureTime: "07:30",
+      status: "completed" as const,
+      note: "",
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    },
+    {
+      id: 2,
+      deliveryDate: "2026-11-30",
+      tripNumber: 2,
+      truckId: 2,
+      driverName: "นายสุมิตร",
+      licensePlate: "72-4615",
+      tdQty: 150,
+      tbQty: 0,
+      totalQty: 150,
+      remainingCapacity: 0,
+      runningGapTd: 0,
+      runningGapTb: 0,
+      departureTime: "08:00",
+      status: "completed" as const,
+      note: "",
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    },
+  ];
+  const tripsWithRunning = attachRunningGaps(planWithNg, rawTrips);
+  assert.equal(tripsWithRunning[0].runningGapTd, -150);
+  assert.equal(tripsWithRunning[1].runningGapTd, 0);
+
+  const after = computeDailySummary(planWithNg, trucks, tripsWithRunning);
+  assert.equal(after.tdDelivered, 250);
+  assert.equal(after.tdGap, 0);
+  assert.equal(after.tdProgressPct, 100);
+  assert.equal(after.tdStatus, "completed");
+  assert.equal(after.overallStatus, "completed");
+
+  // Edge case: NG > Stock LG before deliveries => progress clamped to 0%, netToDeliver = Plan - Stock + NG
+  const ngExceedsStock = computeDailySummary(
     {
       deliveryDate: "2026-11-30",
-      tdPlan: 1000,
+      tdPlan: 100,
       tbPlan: 0,
-      tdStockLg: 800,
+      tdStockLg: 10,
       tbStockLg: 0,
+      tdNg: 50,
+      tbNg: 0,
       updatedAt: null,
     },
     trucks,
     [],
   );
-  assert.equal(beforeDelivery.tdNetToDeliver, 200);
-  assert.equal(beforeDelivery.tdGap, -200);
-  assert.equal(beforeDelivery.tdProgressPct, 80);
-  assert.equal(beforeDelivery.tdStatus, "waiting");
+  assert.equal(ngExceedsStock.tdNetToDeliver, 140);
+  assert.equal(ngExceedsStock.tdGap, -140);
+  assert.equal(ngExceedsStock.tdProgressPct, 0);
+  assert.equal(ngExceedsStock.tdStatus, "waiting");
+});
 
-  // After delivering 200 => Gap = 0, completed!
-  const after200 = computeDailySummary(
-    {
-      deliveryDate: "2026-11-30",
-      tdPlan: 1000,
-      tbPlan: 0,
-      tdStockLg: 800,
-      tbStockLg: 0,
-      updatedAt: null,
-    },
-    trucks,
-    [
-      {
-        id: 1,
-        deliveryDate: "2026-11-30",
-        tripNumber: 1,
-        truckId: 1,
-        driverName: "นายสุวิทย์",
-        licensePlate: "72-5853",
-        tdQty: 72,
-        tbQty: 0,
-        totalQty: 72,
-        remainingCapacity: 0,
-        runningGapTd: 0,
-        runningGapTb: 0,
-        departureTime: "07:30",
-        status: "completed",
-        note: "",
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      },
-      {
-        id: 2,
-        deliveryDate: "2026-11-30",
-        tripNumber: 2,
-        truckId: 2,
-        driverName: "นายสุมิตร",
-        licensePlate: "72-4615",
-        tdQty: 72,
-        tbQty: 0,
-        totalQty: 72,
-        remainingCapacity: 0,
-        runningGapTd: 0,
-        runningGapTb: 0,
-        departureTime: "08:00",
-        status: "completed",
-        note: "",
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      },
-      {
-        id: 3,
-        deliveryDate: "2026-11-30",
-        tripNumber: 3,
-        truckId: 3,
-        driverName: "นายอดุลย์",
-        licensePlate: "71-8474",
-        tdQty: 56,
-        tbQty: 0,
-        totalQty: 56,
-        remainingCapacity: 16,
-        runningGapTd: 0,
-        runningGapTb: 0,
-        departureTime: "08:30",
-        status: "completed",
-        note: "",
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      },
-    ],
-  );
-  assert.equal(after200.tdDelivered, 200);
-  assert.equal(after200.tdGap, 0);
-  assert.equal(after200.tdStatus, "completed");
-  assert.equal(after200.overallStatus, "completed");
+test("Stock LG math with NG=0 matches Excel sheet exactly", () => {
+  const trucks = SEEDED_TRUCKS.map((t) => ({ ...t }));
 
-  // Excel screenshot exact numbers:
+  // Excel screenshot exact numbers (NG = 0):
   // TD: Plan 3510, Stock LG 99; TB: Plan 268, Stock LG 176
-  // Trips: 1: TB 72, 2: TB 72, 3: TD 72, 4: TD 72, 5: TD 72, 6: TB 72, 7: TB 72, 8: TD 72, 9: TD 72, 10: TD 72
   const excelPlan = {
     deliveryDate: "2026-11-30",
     tdPlan: 3510,
     tbPlan: 268,
     tdStockLg: 99,
     tbStockLg: 176,
+    tdNg: 0,
+    tbNg: 0,
     updatedAt: null,
   };
   const excelSeq: Array<[number, number]> = [
@@ -211,7 +227,7 @@ test("Stock LG math matches user prompt (Plan 1000, Stock LG 800 => need 200) an
   assert.equal(excelSummary.overallStatus, "in_progress");
 });
 
-test("repository seeds all 11 exact vendor trucks and handles Stock LG + multi-date CRUD", async () => {
+test("repository persists Stock LG + NG per date, running gaps, free qty, and CSV column order", async () => {
   delete process.env.DATABASE_URL;
 
   const dateA = "2026-11-29";
@@ -225,21 +241,26 @@ test("repository seeds all 11 exact vendor trucks and handles Stock LG + multi-d
     assert.equal(initial.trucks[i].capacity, 72);
   }
 
-  // Set plan + Stock LG for dateA: TD Plan 1000, Stock LG 800 (need 200); TB Plan 268, Stock LG 176 (need 92)
+  // TD: Plan 1000, Stock LG 800, NG 50 => need 250, Gap -250
+  // TB: Plan 268, Stock LG 176, NG 10 => need 102, Gap -102
   const afterPlan = await upsertDailyPlan({
     date: dateA,
     tdPlan: 1000,
     tbPlan: 268,
     tdStockLg: 800,
     tbStockLg: 176,
+    tdNg: 50,
+    tbNg: 10,
   });
   assert.equal(afterPlan.plan.tdStockLg, 800);
   assert.equal(afterPlan.plan.tbStockLg, 176);
-  assert.equal(afterPlan.summary.tdNetToDeliver, 200);
-  assert.equal(afterPlan.summary.tbNetToDeliver, 92);
-  assert.equal(afterPlan.summary.tdGap, -200);
-  assert.equal(afterPlan.summary.tbGap, -92);
-  assert.equal(afterPlan.summary.totalGap, -292);
+  assert.equal(afterPlan.plan.tdNg, 50);
+  assert.equal(afterPlan.plan.tbNg, 10);
+  assert.equal(afterPlan.summary.tdNetToDeliver, 250);
+  assert.equal(afterPlan.summary.tbNetToDeliver, 102);
+  assert.equal(afterPlan.summary.tdGap, -250);
+  assert.equal(afterPlan.summary.tbGap, -102);
+  assert.equal(afterPlan.summary.totalGap, -352);
   assert.equal(afterPlan.summary.overallStatus, "waiting");
 
   // Reject negative quantity at backend layer
@@ -265,7 +286,7 @@ test("repository seeds all 11 exact vendor trucks and handles Stock LG + multi-d
   assert.equal(freeTrip.data.trips[0].totalQty, 150);
   await deleteTrip(freeTrip.createdTripId);
 
-  // Trip 1: Truck #1 delivers 72 TD at 07:30
+  // Trip 1: Truck #1 delivers 72 TD at 07:30 => runningGapTd = -250 + 72 = -178
   const t1 = await createTrip({
     date: dateA,
     truckId: 1,
@@ -276,10 +297,10 @@ test("repository seeds all 11 exact vendor trucks and handles Stock LG + multi-d
   });
   assert.equal(t1.data.trips[0].tripNumber, 1);
   assert.equal(t1.data.trips[0].departureTime, "07:30");
-  assert.equal(t1.data.trips[0].runningGapTd, -128);
-  assert.equal(t1.data.trips[0].runningGapTb, -92);
+  assert.equal(t1.data.trips[0].runningGapTd, -178);
+  assert.equal(t1.data.trips[0].runningGapTb, -102);
 
-  // Trip 2: Same Truck #1 delivers 0 TD + 72 TB in_progress
+  // Trip 2: Same Truck #1 delivers 0 TD + 72 TB in_progress => runningGapTb = -102 + 72 = -30
   const t2 = await createTrip({
     date: dateA,
     truckId: 1,
@@ -290,26 +311,29 @@ test("repository seeds all 11 exact vendor trucks and handles Stock LG + multi-d
     note: "=FORMULA_TEST",
   });
   assert.equal(t2.data.trips[1].tripNumber, 2);
-  assert.equal(t2.data.trips[1].runningGapTd, -128);
-  assert.equal(t2.data.trips[1].runningGapTb, -20);
+  assert.equal(t2.data.trips[1].runningGapTd, -178);
+  assert.equal(t2.data.trips[1].runningGapTb, -30);
 
-  // Edit trip 2 to completed and 20 TD + 52 TB
+  // Edit trip 2 to completed and 20 TD + 52 TB => tdGap = -158, tbGap = -50
   const edited = await updateTrip(t2.createdTripId, {
     status: "completed",
     tdQty: 20,
     tbQty: 52,
   });
-  assert.equal(edited.summary.tdGap, -108);
-  assert.equal(edited.summary.tbGap, -40);
+  assert.equal(edited.summary.tdGap, -158);
+  assert.equal(edited.summary.tbGap, -50);
+  assert.equal(edited.trips[1].runningGapTd, edited.summary.tdGap);
+  assert.equal(edited.trips[1].runningGapTb, edited.summary.tbGap);
 
-  // CSV export checks (BOM, Stock LG, Gap TD/TB, formula neutralization)
+  // CSV export checks (BOM, NG positioned between Stock LG and ต้องส่งเพิ่ม, formula neutralization)
   const csv = buildDailyCsv(edited);
   assert.ok(csv.startsWith("\uFEFF"), "CSV must start with UTF-8 BOM");
-  assert.ok(csv.includes("Stock LG"));
-  assert.ok(csv.includes("Gap TD"));
-  assert.ok(csv.includes("Gap TB"));
-  assert.ok(csv.includes("AJQ75298110"));
-  assert.ok(csv.includes("AJQ75298114"));
+  const stockIdx = csv.indexOf("Stock LG (ชิ้น)");
+  const ngIdx = csv.indexOf("NG งานเสีย (ชิ้น)");
+  const needIdx = csv.indexOf("ต้องส่งเพิ่ม (Plan - Stock LG + NG)");
+  assert.ok(stockIdx > 0 && ngIdx > stockIdx && needIdx > ngIdx, "NG column must sit between Stock LG and ต้องส่งเพิ่ม");
+  assert.ok(csv.includes("AJQ75298110,TD,1000,800,50,250,92,-158"));
+  assert.ok(csv.includes("AJQ75298114,TB,268,176,10,102,52,-50"));
   assert.ok(csv.includes('"มี Small part, รอบเช้า"'));
   assert.ok(csv.includes("'=FORMULA_TEST"));
 
@@ -318,7 +342,7 @@ test("repository seeds all 11 exact vendor trucks and handles Stock LG + multi-d
   assert.equal(afterDel.trips.length, 1);
   assert.equal(afterDel.trips[0].tripNumber, 1);
 
-  // Historical date B stays completely isolated
+  // Historical date B stays completely isolated (and omitting tdNg/tbNg defaults to 0)
   const histPlan = await upsertDailyPlan({
     date: dateB,
     tdPlan: 72,
@@ -326,6 +350,8 @@ test("repository seeds all 11 exact vendor trucks and handles Stock LG + multi-d
     tdStockLg: 10,
     tbStockLg: 20,
   });
+  assert.equal(histPlan.plan.tdNg, 0);
+  assert.equal(histPlan.plan.tbNg, 0);
   assert.equal(histPlan.trips.length, 0);
   assert.equal(histPlan.summary.tdGap, -62);
   assert.equal(histPlan.summary.tbGap, -52);

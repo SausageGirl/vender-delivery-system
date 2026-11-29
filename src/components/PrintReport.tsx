@@ -40,7 +40,7 @@ export function PrintReport({ data }: PrintReportProps) {
       </div>
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-5 gap-2.5 mb-4 print-avoid-break">
+      <div className="grid grid-cols-6 gap-2 mb-4 print-avoid-break">
         <div className="rounded-lg border border-slate-300 p-2">
           <p className="text-[11px] text-slate-500 font-semibold">Total Plan</p>
           <p className="text-lg font-extrabold tabular-nums mt-0.5">
@@ -54,7 +54,21 @@ export function PrintReport({ data }: PrintReportProps) {
           </p>
         </div>
         <div className="rounded-lg border border-slate-300 p-2">
-          <p className="text-[11px] text-slate-500 font-semibold">ส่งแล้วจำนวน</p>
+          <p className="text-[11px] text-orange-700 font-semibold">NG (งานเสีย)</p>
+          <p className="text-lg font-extrabold tabular-nums text-orange-700 mt-0.5">
+            {summary.totalNg > 0 ? `-${summary.totalNg.toLocaleString()}` : "0"}
+          </p>
+        </div>
+        <div className="rounded-lg border border-slate-300 p-2">
+          <p className="text-[11px] text-amber-800 font-semibold">ต้องส่งเพิ่ม</p>
+          <p className="text-lg font-extrabold tabular-nums text-amber-800 mt-0.5">
+            {summary.totalNetToDeliver.toLocaleString()}
+          </p>
+        </div>
+        <div className="rounded-lg border border-slate-300 p-2">
+          <p className="text-[11px] text-slate-500 font-semibold">
+            ส่งแล้ว ({summary.totalTrips} เที่ยว)
+          </p>
           <p className="text-lg font-extrabold tabular-nums text-blue-700 mt-0.5">
             {summary.totalDelivered.toLocaleString()}
           </p>
@@ -69,25 +83,12 @@ export function PrintReport({ data }: PrintReportProps) {
             {formatSignedGap(summary.totalGap)}
           </p>
         </div>
-        <div className="rounded-lg border border-slate-300 p-2">
-          <p className="text-[11px] text-slate-500 font-semibold">
-            เที่ยว / รถ (11 คัน)
-          </p>
-          <p className="text-xs font-bold tabular-nums mt-1">
-            {summary.totalTrips} เที่ยว
-          </p>
-          <p className="text-[10px] text-slate-600 tabular-nums">
-            จบ {summary.truckStatusCounts.completed} • อยู่{" "}
-            {summary.truckStatusCounts.in_progress} • รอ{" "}
-            {summary.truckStatusCounts.waiting}
-          </p>
-        </div>
       </div>
 
       {/* Part Summary Table */}
       <div className="mb-5 print-avoid-break">
         <h2 className="text-sm font-bold text-slate-900 mb-2">
-          1. สรุปยอดแยกตามรุ่น (Total Plan, Stock LG และ Gap)
+          1. สรุปยอดแยกตามรุ่น (Total Plan, Stock LG, NG งานเสีย และ Gap)
         </h2>
         <table className="w-full border-collapse text-xs">
           <thead>
@@ -103,6 +104,9 @@ export function PrintReport({ data }: PrintReportProps) {
               </th>
               <th className="border border-slate-300 px-2 py-1.5 text-right">
                 Stock LG
+              </th>
+              <th className="border border-slate-300 px-2 py-1.5 text-right text-orange-700">
+                NG (−)
               </th>
               <th className="border border-slate-300 px-2 py-1.5 text-right">
                 ต้องส่งเพิ่ม
@@ -131,6 +135,9 @@ export function PrintReport({ data }: PrintReportProps) {
               </td>
               <td className="border border-slate-300 px-2 py-1.5 text-right font-semibold text-violet-700">
                 {summary.tdStockLg.toLocaleString()}
+              </td>
+              <td className="border border-slate-300 px-2 py-1.5 text-right font-semibold text-orange-700">
+                {summary.tdNg > 0 ? `-${summary.tdNg.toLocaleString()}` : "0"}
               </td>
               <td className="border border-slate-300 px-2 py-1.5 text-right">
                 {summary.tdNetToDeliver.toLocaleString()}
@@ -162,6 +169,9 @@ export function PrintReport({ data }: PrintReportProps) {
               <td className="border border-slate-300 px-2 py-1.5 text-right font-semibold text-violet-700">
                 {summary.tbStockLg.toLocaleString()}
               </td>
+              <td className="border border-slate-300 px-2 py-1.5 text-right font-semibold text-orange-700">
+                {summary.tbNg > 0 ? `-${summary.tbNg.toLocaleString()}` : "0"}
+              </td>
               <td className="border border-slate-300 px-2 py-1.5 text-right">
                 {summary.tbNetToDeliver.toLocaleString()}
               </td>
@@ -188,6 +198,9 @@ export function PrintReport({ data }: PrintReportProps) {
               </td>
               <td className="border border-slate-300 px-2 py-1.5 text-right text-violet-700">
                 {summary.totalStockLg.toLocaleString()}
+              </td>
+              <td className="border border-slate-300 px-2 py-1.5 text-right text-orange-700">
+                {summary.totalNg > 0 ? `-${summary.totalNg.toLocaleString()}` : "0"}
               </td>
               <td className="border border-slate-300 px-2 py-1.5 text-right">
                 {summary.totalNetToDeliver.toLocaleString()}

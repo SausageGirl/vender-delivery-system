@@ -49,16 +49,17 @@ export function buildDailyCsv(data: DailyDataResponse): string {
   );
   lines.push("");
 
-  lines.push(rowToCsv([{ v: "สรุปยอดแยกตามรุ่น (Total Plan, Stock LG และยอดส่งจริง)" }]));
+  lines.push(rowToCsv([{ v: "สรุปยอดแยกตามรุ่น (Total Plan, Stock LG, NG และยอดส่งจริง)" }]));
   lines.push(
     rowToCsv([
       { v: "Part No." },
       { v: "รุ่น" },
       { v: "Total Plan (ชิ้น)" },
       { v: "Stock LG (ชิ้น)" },
-      { v: "ต้องส่งเพิ่ม (Plan - Stock LG)" },
+      { v: "NG งานเสีย (ชิ้น)" },
+      { v: "ต้องส่งเพิ่ม (Plan - Stock LG + NG)" },
       { v: "ส่งแล้วจำนวน (ชิ้น)" },
-      { v: "Gap (Stock LG + ส่งแล้ว - Plan)" },
+      { v: "Gap (Stock LG + ส่งแล้ว - NG - Plan)" },
       { v: "ความคืบหน้า (%)" },
       { v: "สถานะ" },
     ]),
@@ -69,6 +70,7 @@ export function buildDailyCsv(data: DailyDataResponse): string {
       { v: PARTS.TD.label },
       { v: summary.tdPlan },
       { v: summary.tdStockLg },
+      { v: summary.tdNg },
       { v: summary.tdNetToDeliver },
       { v: summary.tdDelivered },
       { v: summary.tdGap },
@@ -82,6 +84,7 @@ export function buildDailyCsv(data: DailyDataResponse): string {
       { v: PARTS.TB.label },
       { v: summary.tbPlan },
       { v: summary.tbStockLg },
+      { v: summary.tbNg },
       { v: summary.tbNetToDeliver },
       { v: summary.tbDelivered },
       { v: summary.tbGap },
@@ -95,6 +98,7 @@ export function buildDailyCsv(data: DailyDataResponse): string {
       { v: "รวมทั้งหมด" },
       { v: summary.totalPlan },
       { v: summary.totalStockLg },
+      { v: summary.totalNg },
       { v: summary.totalNetToDeliver },
       { v: summary.totalDelivered },
       { v: summary.totalGap },

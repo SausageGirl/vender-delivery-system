@@ -21,6 +21,8 @@ export async function PUT(request: Request) {
       tbPlan: body.tbPlan,
       tdStockLg: body.tdStockLg,
       tbStockLg: body.tbStockLg,
+      tdNg: body.tdNg,
+      tbNg: body.tbNg,
     });
     return jsonOk(data);
   } catch (error) {

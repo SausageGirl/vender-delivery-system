@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
+  AlertTriangle,
   Calendar,
   CheckCircle2,
   ChevronLeft,
@@ -61,6 +62,12 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
   const [tbStockInput, setTbStockInput] = useState<string>(
     String(initialData.plan.tbStockLg),
   );
+  const [tdNgInput, setTdNgInput] = useState<string>(
+    String(initialData.plan.tdNg),
+  );
+  const [tbNgInput, setTbNgInput] = useState<string>(
+    String(initialData.plan.tbNg),
+  );
   const [planDirty, setPlanDirty] = useState<boolean>(false);
 
   const [selectedTruckId, setSelectedTruckId] = useState<number>(
@@ -101,6 +108,8 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
         setTbPlanInput(String(next.plan.tbPlan));
         setTdStockInput(String(next.plan.tdStockLg));
         setTbStockInput(String(next.plan.tbStockLg));
+        setTdNgInput(String(next.plan.tdNg));
+        setTbNgInput(String(next.plan.tbNg));
         setPlanDirty(false);
       }
     },
@@ -170,15 +179,17 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
       tdStockInput.trim() === "" ? 0 : Number.parseInt(tdStockInput, 10);
     const tbStockLg =
       tbStockInput.trim() === "" ? 0 : Number.parseInt(tbStockInput, 10);
+    const tdNg = tdNgInput.trim() === "" ? 0 : Number.parseInt(tdNgInput, 10);
+    const tbNg = tbNgInput.trim() === "" ? 0 : Number.parseInt(tbNgInput, 10);
 
     if (
-      [tdPlan, tbPlan, tdStockLg, tbStockLg].some(
+      [tdPlan, tbPlan, tdStockLg, tbStockLg, tdNg, tbNg].some(
         (v) => Number.isNaN(v) || v < 0,
       )
     ) {
       showToast(
         "error",
-        "กรุณากรอก Plan และ Stock LG เป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป",
+        "กรุณากรอก Plan, Stock LG และ NG เป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป",
       );
       return;
     }
@@ -194,12 +205,14 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
           tbPlan,
           tdStockLg,
           tbStockLg,
+          tdNg,
+          tbNg,
         }),
       });
       const payload = await res.json();
       if (!res.ok) throw new Error(payload.error || "บันทึกแผนไม่สำเร็จ");
       applyServerData(payload as DailyDataResponse, true);
-      showToast("success", "บันทึก Plan และ Stock LG ประจำวันเรียบร้อยแล้ว");
+      showToast("success", "บันทึก Plan, Stock LG และ NG ประจำวันเรียบร้อยแล้ว");
     } catch (err) {
       showToast(
         "error",
@@ -531,10 +544,10 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
             </div>
           </section>
 
-          {/* Daily Summary Dashboard KPIs (5 Cards incl. Stock LG) */}
+          {/* Daily Summary Dashboard KPIs (6 Cards incl. Stock LG & NG) */}
           <section
             aria-label="สรุปยอดประจำวัน"
-            className={`grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 transition-opacity ${loadingDate ? "opacity-60" : "opacity-100"}`}
+            className={`grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 transition-opacity ${loadingDate ? "opacity-60" : "opacity-100"}`}
           >
             {/* Total Plan */}
             <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
@@ -574,12 +587,50 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
               </p>
             </div>
 
+            {/* NG (Defective / No Good — subtracts from usable count) */}
+            <div className="rounded-2xl border border-orange-200 bg-gradient-to-br from-orange-50/80 to-white p-4 shadow-xs">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-bold text-orange-700">NG (งานเสีย)</p>
+                <AlertTriangle className="h-3.5 w-3.5 text-orange-500" />
+              </div>
+              <p className="mt-2 text-2xl sm:text-3xl font-extrabold tabular-nums text-orange-700">
+                {summary.totalNg > 0 ? `-${summary.totalNg.toLocaleString()}` : "0"}
+                <span className="ml-1 text-xs font-semibold text-orange-500">
+                  ชิ้น
+                </span>
+              </p>
+              <p className="mt-1.5 text-[11px] text-slate-600 tabular-nums">
+                TD {summary.tdNg.toLocaleString()} • TB{" "}
+                {summary.tbNg.toLocaleString()}
+              </p>
+            </div>
+
+            {/* Net Required to Deliver (Total Plan - Stock LG + NG) */}
+            <div className="rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50/70 to-white p-4 shadow-xs">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-bold text-amber-800">ต้องส่งเพิ่ม</p>
+                <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                  สุทธิวันนี้
+                </span>
+              </div>
+              <p className="mt-2 text-2xl sm:text-3xl font-extrabold tabular-nums text-amber-800">
+                {summary.totalNetToDeliver.toLocaleString()}
+                <span className="ml-1 text-xs font-semibold text-amber-600">
+                  ชิ้น
+                </span>
+              </p>
+              <p className="mt-1.5 text-[11px] text-slate-600 tabular-nums">
+                TD {summary.tdNetToDeliver.toLocaleString()} • TB{" "}
+                {summary.tbNetToDeliver.toLocaleString()}
+              </p>
+            </div>
+
             {/* Total Delivery */}
             <div className="rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50/80 to-white p-4 shadow-xs">
               <div className="flex items-center justify-between">
                 <p className="text-xs font-bold text-blue-700">ส่งแล้วจำนวน</p>
                 <span className="rounded-md bg-blue-100 px-1.5 py-0.5 text-[10px] font-bold text-blue-700 tabular-nums">
-                  รวมสต็อก {summary.totalProgressPct}%
+                  {summary.totalTrips} เที่ยว • {summary.totalProgressPct}%
                 </span>
               </div>
               <p className="mt-2 text-2xl sm:text-3xl font-extrabold tabular-nums text-blue-700">
@@ -594,7 +645,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
               </p>
             </div>
 
-            {/* Signed Gap (Excel-style: Stock LG + Delivered - Plan) */}
+            {/* Signed Gap (Stock LG + Delivered - NG - Plan) */}
             <div
               className={`rounded-2xl border p-4 shadow-xs ${
                 summary.totalGap >= 0 && summary.totalPlan > 0
@@ -625,78 +676,56 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                 {formatSignedGap(summary.tbGap)}
               </p>
             </div>
-
-            {/* Trips & Fleet Status */}
-            <div className="col-span-2 sm:col-span-1 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-bold text-slate-500">
-                  เที่ยว / รถ {summary.truckStatusCounts.total} คัน
-                </p>
-                <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-700 tabular-nums">
-                  {summary.totalTrips} เที่ยว
-                </span>
-              </div>
-              <div className="mt-2.5 grid grid-cols-3 gap-1.5 text-center tabular-nums">
-                <div className="rounded-xl bg-emerald-50 border border-emerald-200 py-1.5">
-                  <div className="text-lg font-extrabold text-emerald-700 leading-tight">
-                    {summary.truckStatusCounts.completed}
-                  </div>
-                  <div className="text-[10px] font-bold text-emerald-800">
-                    ส่งจบ
-                  </div>
-                </div>
-                <div className="rounded-xl bg-amber-50 border border-amber-200 py-1.5">
-                  <div className="text-lg font-extrabold text-amber-700 leading-tight">
-                    {summary.truckStatusCounts.in_progress}
-                  </div>
-                  <div className="text-[10px] font-bold text-amber-800">
-                    ส่งอยู่
-                  </div>
-                </div>
-                <div className="rounded-xl bg-rose-50 border border-rose-200 py-1.5">
-                  <div className="text-lg font-extrabold text-rose-700 leading-tight">
-                    {summary.truckStatusCounts.waiting}
-                  </div>
-                  <div className="text-[10px] font-bold text-rose-800">
-                    รอส่ง
-                  </div>
-                </div>
-              </div>
-            </div>
           </section>
 
-          {/* Daily Plan + Stock LG Editor & Per-Part Gap Breakdown */}
+          {/* Daily Plan + Stock LG + NG Editor & Per-Part Gap Breakdown */}
           <section className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 bg-slate-50/80 px-4 py-3 sm:px-5">
               <div>
                 <h2 className="text-sm font-bold text-slate-900">
-                  สรุปยอดแยกตามรุ่น (กรอก Total Plan และ Stock LG จากเมื่อวาน)
+                  สรุปยอดแยกตามรุ่น (กรอก Total Plan, Stock LG และ NG งานเสีย)
                 </h2>
                 <p className="text-xs text-slate-500">
-                  สูตรคำนวณ: <span className="font-semibold text-slate-700">Gap = Stock LG + ส่งแล้วจำนวน − Total Plan</span> (ติดลบ = ยังต้องส่งเพิ่ม, ≥ 0 = ครบ/เกินแผน)
+                  สูตรคำนวณ:{" "}
+                  <span className="font-semibold text-slate-700">
+                    ต้องส่งเพิ่ม = Total Plan − Stock LG + NG
+                  </span>{" "}
+                  •{" "}
+                  <span className="font-semibold text-slate-700">
+                    Gap = Stock LG + ส่งแล้ว − NG − Total Plan
+                  </span>{" "}
+                  <span className="text-orange-700 font-medium">
+                    (NG หักออกจากยอดใช้ได้ จึงต้องส่งทดแทน)
+                  </span>
                 </p>
               </div>
               {planDirty && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
-                  มีการแก้ไข Plan / Stock LG — กดปุ่มบันทึกเพื่อยืนยัน
+                  มีการแก้ไข Plan / Stock LG / NG — กดปุ่มบันทึกเพื่อยืนยัน
                 </span>
               )}
             </div>
 
             <form onSubmit={handleSavePlan} className="p-4 sm:p-5">
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[780px] border-collapse text-sm">
+                <table className="w-full min-w-[880px] border-collapse text-sm">
                   <thead>
                     <tr className="border-b border-slate-200 text-xs font-bold text-slate-500">
                       <th className="pb-2.5 text-left">Part No. / รุ่น</th>
-                      <th className="pb-2.5 text-right w-32">Total Plan</th>
-                      <th className="pb-2.5 text-right w-32 text-violet-700">
+                      <th className="pb-2.5 text-right w-28">Total Plan</th>
+                      <th className="pb-2.5 text-right w-28 text-violet-700">
                         Stock LG
+                      </th>
+                      <th className="pb-2.5 text-right w-28 text-orange-700">
+                        <div>NG (งานเสีย)</div>
+                        <div className="text-[10px] font-semibold text-orange-500">
+                          หักยอด (−)
+                        </div>
                       </th>
                       <th className="pb-2.5 text-right">ต้องส่งเพิ่ม</th>
                       <th className="pb-2.5 text-right">ส่งแล้วจำนวน</th>
                       <th className="pb-2.5 text-right">Gap</th>
-                      <th className="pb-2.5 text-left pl-5 w-40">ความคืบหน้า</th>
+                      <th className="pb-2.5 text-left pl-4 w-36">ความคืบหน้า</th>
                       <th className="pb-2.5 text-center w-24">สถานะ</th>
                     </tr>
                   </thead>
@@ -732,7 +761,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                             setTdPlanInput(e.target.value);
                             setPlanDirty(true);
                           }}
-                          className="w-28 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-right text-base font-bold text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                          className="w-24 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-right text-base font-bold text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                         />
                       </td>
                       <td className="py-3 text-right">
@@ -749,7 +778,24 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                             setTdStockInput(e.target.value);
                             setPlanDirty(true);
                           }}
-                          className="w-28 rounded-lg border border-violet-300 bg-violet-50/50 px-2.5 py-1.5 text-right text-base font-bold text-violet-900 focus:border-violet-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-violet-500/20"
+                          className="w-24 rounded-lg border border-violet-300 bg-violet-50/50 px-2.5 py-1.5 text-right text-base font-bold text-violet-900 focus:border-violet-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-violet-500/20"
+                        />
+                      </td>
+                      <td className="py-3 text-right">
+                        <input
+                          id="td-ng-input"
+                          aria-label="NG งานเสีย TD AJQ75298110"
+                          type="number"
+                          min={0}
+                          max={100000}
+                          step={1}
+                          inputMode="numeric"
+                          value={tdNgInput}
+                          onChange={(e) => {
+                            setTdNgInput(e.target.value);
+                            setPlanDirty(true);
+                          }}
+                          className="w-24 rounded-lg border border-orange-300 bg-orange-50/60 px-2.5 py-1.5 text-right text-base font-bold text-orange-900 focus:border-orange-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20"
                         />
                       </td>
                       <td className="py-3 text-right font-bold text-slate-700">
@@ -771,7 +817,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                           {formatSignedGap(summary.tdGap)}
                         </span>
                       </td>
-                      <td className="py-3 pl-5">
+                      <td className="py-3 pl-4">
                         <div className="flex items-center gap-2">
                           <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-200">
                             <div
@@ -828,7 +874,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                             setTbPlanInput(e.target.value);
                             setPlanDirty(true);
                           }}
-                          className="w-28 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-right text-base font-bold text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                          className="w-24 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-right text-base font-bold text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                         />
                       </td>
                       <td className="py-3 text-right">
@@ -845,7 +891,24 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                             setTbStockInput(e.target.value);
                             setPlanDirty(true);
                           }}
-                          className="w-28 rounded-lg border border-violet-300 bg-violet-50/50 px-2.5 py-1.5 text-right text-base font-bold text-violet-900 focus:border-violet-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-violet-500/20"
+                          className="w-24 rounded-lg border border-violet-300 bg-violet-50/50 px-2.5 py-1.5 text-right text-base font-bold text-violet-900 focus:border-violet-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-violet-500/20"
+                        />
+                      </td>
+                      <td className="py-3 text-right">
+                        <input
+                          id="tb-ng-input"
+                          aria-label="NG งานเสีย TB AJQ75298114"
+                          type="number"
+                          min={0}
+                          max={100000}
+                          step={1}
+                          inputMode="numeric"
+                          value={tbNgInput}
+                          onChange={(e) => {
+                            setTbNgInput(e.target.value);
+                            setPlanDirty(true);
+                          }}
+                          className="w-24 rounded-lg border border-orange-300 bg-orange-50/60 px-2.5 py-1.5 text-right text-base font-bold text-orange-900 focus:border-orange-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20"
                         />
                       </td>
                       <td className="py-3 text-right font-bold text-slate-700">
@@ -867,7 +930,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                           {formatSignedGap(summary.tbGap)}
                         </span>
                       </td>
-                      <td className="py-3 pl-5">
+                      <td className="py-3 pl-4">
                         <div className="flex items-center gap-2">
                           <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-200">
                             <div
@@ -904,6 +967,11 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                       <td className="py-3 text-right text-base font-extrabold text-violet-700 pr-2.5">
                         {summary.totalStockLg.toLocaleString()}
                       </td>
+                      <td className="py-3 text-right text-base font-extrabold text-orange-700 pr-2.5">
+                        {summary.totalNg > 0
+                          ? `-${summary.totalNg.toLocaleString()}`
+                          : "0"}
+                      </td>
                       <td className="py-3 text-right text-base font-extrabold text-slate-800">
                         {summary.totalNetToDeliver.toLocaleString()}
                       </td>
@@ -923,7 +991,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                           {formatSignedGap(summary.totalGap)}
                         </span>
                       </td>
-                      <td className="py-3 pl-5">
+                      <td className="py-3 pl-4">
                         <div className="flex items-center gap-2">
                           <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-200">
                             <div
@@ -954,7 +1022,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
 
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
                 <p className="text-xs text-slate-600 tabular-nums">
-                  ต้องส่งเพิ่มสุทธิหลังหัก Stock LG:{" "}
+                  ต้องส่งเพิ่มสุทธิ (Plan − Stock LG + NG):{" "}
                   <span className="font-bold text-slate-900">
                     {summary.totalNetToDeliver.toLocaleString()} ชิ้น
                   </span>{" "}
@@ -972,7 +1040,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                   <span>
                     {savingPlan
                       ? "กำลังบันทึก..."
-                      : "บันทึก Plan และ Stock LG"}
+                      : "บันทึก Plan / Stock LG / NG"}
                   </span>
                 </button>
               </div>
