@@ -209,8 +209,8 @@ export async function renderLineSummaryCanvas(
       valColor: "#6d28d9",
     },
     {
-      label: "NG (งานเสีย)",
-      sub: "หักยอด (−)",
+      label: "NG",
+      sub: "งานเสีย",
       value: summary.totalNg > 0 ? `-${formatNum(summary.totalNg)}` : "0",
       bg: "#fff7ed",
       border: "#fed7aa",

@@ -717,10 +717,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                         Stock LG
                       </th>
                       <th className="pb-2.5 text-right w-28 text-orange-700">
-                        <div>NG (งานเสีย)</div>
-                        <div className="text-[10px] font-semibold text-orange-500">
-                          หักยอด (−)
-                        </div>
+                        NG (งานเสีย)
                       </th>
                       <th className="pb-2.5 text-right">ต้องส่งเพิ่ม</th>
                       <th className="pb-2.5 text-right">ส่งแล้วจำนวน</th>
