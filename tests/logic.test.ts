@@ -8,7 +8,7 @@ import {
   validatePlanQuantities,
   validateTripQuantities,
 } from "../src/lib/calculations";
-import { SEEDED_TRUCKS, TRUCK_CAPACITY } from "../src/lib/constants";
+import { SEEDED_TRUCKS } from "../src/lib/constants";
 import { buildDailyCsv, escapeCsvCell } from "../src/lib/csv";
 import {
   createTrip,
@@ -19,17 +19,17 @@ import {
   upsertDailyPlan,
 } from "../src/lib/repository";
 
-test("capacity validation strictly enforces TD >= 0, TB >= 0, TD + TB <= 72", () => {
+test("trip quantity validation allows free non-negative integers per round without a 72 cap", () => {
   assert.deepEqual(validateTripQuantities(72, 0), { ok: true, tdQty: 72, tbQty: 0 });
   assert.deepEqual(validateTripQuantities(0, 72), { ok: true, tdQty: 0, tbQty: 72 });
   assert.deepEqual(validateTripQuantities(36, 36), { ok: true, tdQty: 36, tbQty: 36 });
   assert.deepEqual(validateTripQuantities(0, 0), { ok: true, tdQty: 0, tbQty: 0 });
+  assert.deepEqual(validateTripQuantities(150, 80), { ok: true, tdQty: 150, tbQty: 80 });
+  assert.deepEqual(validateTripQuantities(200, 0), { ok: true, tdQty: 200, tbQty: 0 });
 
-  assert.equal(validateTripQuantities(40, 33).ok, false);
   assert.equal(validateTripQuantities(-1, 10).ok, false);
   assert.equal(validateTripQuantities(10, -5).ok, false);
   assert.equal(validateTripQuantities(10.5, 10).ok, false);
-  assert.equal(TRUCK_CAPACITY, 72);
 });
 
 test("plan and Stock LG validation enforces non-negative bounded integers", () => {
@@ -242,17 +242,28 @@ test("repository seeds all 11 exact vendor trucks and handles Stock LG + multi-d
   assert.equal(afterPlan.summary.totalGap, -292);
   assert.equal(afterPlan.summary.overallStatus, "waiting");
 
-  // Reject over-capacity trip at backend layer
+  // Reject negative quantity at backend layer
   await assert.rejects(
     () =>
       createTrip({
         date: dateA,
         truckId: 1,
-        tdQty: 50,
-        tbQty: 23,
+        tdQty: -5,
+        tbQty: 10,
       }),
     (err: unknown) => err instanceof DomainError && err.statusCode === 400,
   );
+
+  // Allow free quantity > 72 per round at DB + backend layer
+  const freeTrip = await createTrip({
+    date: dateA,
+    truckId: 2,
+    tdQty: 100,
+    tbQty: 50,
+    departureTime: "07:10",
+  });
+  assert.equal(freeTrip.data.trips[0].totalQty, 150);
+  await deleteTrip(freeTrip.createdTripId);
 
   // Trip 1: Truck #1 delivers 72 TD at 07:30
   const t1 = await createTrip({

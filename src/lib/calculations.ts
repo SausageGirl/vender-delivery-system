@@ -1,4 +1,4 @@
-import { BANGKOK_TIMEZONE, MAX_NOTE_LENGTH, MAX_PLAN_QTY, TRUCK_CAPACITY } from "./constants";
+import { BANGKOK_TIMEZONE, MAX_NOTE_LENGTH, MAX_PLAN_QTY } from "./constants";
 import type {
   DailyPlan,
   DailySummary,
@@ -137,16 +137,26 @@ export function validateTripQuantities(
   tdQty: unknown,
   tbQty: unknown,
 ): { ok: true; tdQty: number; tbQty: number } | { ok: false; error: string } {
-  if (typeof tdQty !== "number" || !Number.isInteger(tdQty) || tdQty < 0) {
-    return { ok: false, error: "จำนวน TD (AJQ75298110) ต้องเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป" };
-  }
-  if (typeof tbQty !== "number" || !Number.isInteger(tbQty) || tbQty < 0) {
-    return { ok: false, error: "จำนวน TB (AJQ75298114) ต้องเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป" };
-  }
-  if (tdQty + tbQty > TRUCK_CAPACITY) {
+  if (
+    typeof tdQty !== "number" ||
+    !Number.isInteger(tdQty) ||
+    tdQty < 0 ||
+    tdQty > MAX_PLAN_QTY
+  ) {
     return {
       ok: false,
-      error: `ยอดรวมต่อเที่ยว (${tdQty + tbQty} ชิ้น) เกินความจุรถสูงสุด ${TRUCK_CAPACITY} ชิ้นต่อเที่ยว`,
+      error: `จำนวน TD (AJQ75298110) ต้องเป็นจำนวนเต็มระหว่าง 0 ถึง ${MAX_PLAN_QTY.toLocaleString()}`,
+    };
+  }
+  if (
+    typeof tbQty !== "number" ||
+    !Number.isInteger(tbQty) ||
+    tbQty < 0 ||
+    tbQty > MAX_PLAN_QTY
+  ) {
+    return {
+      ok: false,
+      error: `จำนวน TB (AJQ75298114) ต้องเป็นจำนวนเต็มระหว่าง 0 ถึง ${MAX_PLAN_QTY.toLocaleString()}`,
     };
   }
   return { ok: true, tdQty, tbQty };

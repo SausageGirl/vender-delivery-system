@@ -28,7 +28,7 @@ import {
   nextTripStatus,
   shiftIsoDate,
 } from "@/lib/calculations";
-import { PARTS, STATUS_META, TRUCK_CAPACITY } from "@/lib/constants";
+import { PARTS, STATUS_META } from "@/lib/constants";
 import type {
   DailyDataResponse,
   DeliveryStatus,
@@ -350,10 +350,6 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
     trips.length > 0 ? Math.max(...trips.map((t) => t.tripNumber)) + 1 : 1;
 
   const remainingToDeliverNow = Math.max(0, -summary.totalGap);
-  const remainingTripsNeeded =
-    remainingToDeliverNow > 0
-      ? Math.ceil(remainingToDeliverNow / TRUCK_CAPACITY)
-      : 0;
 
   return (
     <>
@@ -375,7 +371,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                       <StatusBadge status={summary.overallStatus} size="sm" />
                     </div>
                     <p className="text-[11px] sm:text-xs text-slate-400 truncate">
-                      LINE DRYER — PART TUB DRUM • ความจุ 72 ชิ้น/เที่ยว
+                      LINE DRYER — PART TUB DRUM
                     </p>
                   </div>
                 </div>
@@ -962,16 +958,9 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                   <span className="font-bold text-slate-900">
                     {summary.totalNetToDeliver.toLocaleString()} ชิ้น
                   </span>{" "}
-                  (ประมาณ{" "}
-                  <span className="font-bold text-slate-900">
-                    {summary.totalNetToDeliver > 0
-                      ? Math.ceil(summary.totalNetToDeliver / TRUCK_CAPACITY)
-                      : 0}{" "}
-                    เที่ยว
-                  </span>
-                  ) • คงเหลือต้องวิ่งอีก{" "}
+                  • คงเหลือต้องส่งอีก{" "}
                   <span className="font-bold text-blue-700">
-                    {remainingTripsNeeded} เที่ยว
+                    {remainingToDeliverNow.toLocaleString()} ชิ้น
                   </span>
                 </p>
                 <button
@@ -1106,10 +1095,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                               </td>
                               <td className="px-2 py-3 text-right">
                                 <div className="font-extrabold text-slate-900">
-                                  {trip.totalQty}
-                                </div>
-                                <div className="text-[10px] text-slate-400">
-                                  เหลือ {trip.remainingCapacity}
+                                  {trip.totalQty.toLocaleString()}
                                 </div>
                               </td>
                               <td
@@ -1241,13 +1227,10 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                             </div>
                             <div>
                               <div className="text-[10px] font-bold text-slate-500">
-                                รวม / {TRUCK_CAPACITY}
+                                รวม/เที่ยว
                               </div>
                               <div className="text-base font-extrabold text-slate-900">
-                                {trip.totalQty}
-                                <span className="text-xs font-medium text-slate-400">
-                                  /{TRUCK_CAPACITY}
-                                </span>
+                                {trip.totalQty.toLocaleString()}
                               </div>
                             </div>
                           </div>

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Clock, PlusCircle, Truck as TruckIcon } from "lucide-react";
 import { defaultTripStatus, getCurrentBangkokHHMM } from "@/lib/calculations";
-import { PARTS, STATUS_META, TRUCK_CAPACITY } from "@/lib/constants";
+import { PARTS, STATUS_META } from "@/lib/constants";
 import type { DeliveryStatus, TruckDailySummary } from "@/lib/types";
 
 interface TripFormCardProps {
@@ -56,8 +56,6 @@ export function TripFormCard({
   const invalidNumbers =
     Number.isNaN(tdQty) || Number.isNaN(tbQty) || tdQty < 0 || tbQty < 0;
   const totalQty = invalidNumbers ? 0 : tdQty + tbQty;
-  const remaining = TRUCK_CAPACITY - totalQty;
-  const overCapacity = !invalidNumbers && totalQty > TRUCK_CAPACITY;
 
   useEffect(() => {
     if (!statusTouched && !invalidNumbers) {
@@ -77,12 +75,6 @@ export function TripFormCard({
     e.preventDefault();
     if (invalidNumbers) {
       setFormError("กรุณากรอกจำนวน TD และ TB เป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป");
-      return;
-    }
-    if (overCapacity) {
-      setFormError(
-        `ยอดรวมต่อเที่ยว (${totalQty} ชิ้น) เกินความจุรถสูงสุด ${TRUCK_CAPACITY} ชิ้น`,
-      );
       return;
     }
     setFormError(null);
@@ -119,7 +111,7 @@ export function TripFormCard({
               บันทึกรอบรถส่งงาน (เที่ยวที่ {nextTripNumber})
             </h2>
             <p className="text-xs text-slate-500">
-              แต่ละเที่ยวส่งรวม TD + TB ได้ไม่เกิน {TRUCK_CAPACITY} ชิ้น
+              กรอกจำนวน TD และ TB ที่ส่งในเที่ยวนี้ได้อย่างอิสระ
             </p>
           </div>
         </div>
@@ -240,7 +232,6 @@ export function TripFormCard({
                 id="td-qty-input"
                 type="number"
                 min={0}
-                max={TRUCK_CAPACITY}
                 step={1}
                 inputMode="numeric"
                 placeholder="0"
@@ -267,7 +258,6 @@ export function TripFormCard({
                 id="tb-qty-input"
                 type="number"
                 min={0}
-                max={TRUCK_CAPACITY}
                 step={1}
                 inputMode="numeric"
                 placeholder="0"
@@ -282,48 +272,22 @@ export function TripFormCard({
           </div>
         </div>
 
-        {/* Live Remaining Capacity Meter */}
-        <div
-          className={`rounded-xl border px-3.5 py-2.5 transition-colors ${
-            overCapacity
-              ? "border-rose-300 bg-rose-50"
-              : totalQty === TRUCK_CAPACITY
-                ? "border-emerald-300 bg-emerald-50/70"
-                : "border-slate-200 bg-slate-50"
-          }`}
-        >
+        {/* Live Trip Total Summary */}
+        <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5">
           <div className="flex items-center justify-between text-xs font-bold tabular-nums">
-            <span className={overCapacity ? "text-rose-800" : "text-slate-700"}>
-              บรรทุกรวม: {totalQty} / {TRUCK_CAPACITY} ชิ้น
+            <span className="text-slate-700">
+              รวมจำนวนเที่ยวนี้:{" "}
+              <span className="text-sm font-extrabold text-slate-900">
+                {totalQty.toLocaleString()} ชิ้น
+              </span>
             </span>
             <span
-              data-testid="capacity-remaining"
-              className={
-                overCapacity
-                  ? "text-rose-700"
-                  : remaining === 0
-                    ? "text-emerald-700"
-                    : "text-blue-700"
-              }
+              data-testid="trip-total-breakdown"
+              className="text-slate-500 font-semibold"
             >
-              {overCapacity
-                ? `เกินความจุ ${Math.abs(remaining)} ชิ้น!`
-                : `เหลือความจุ ${remaining} ชิ้น`}
+              TD {(invalidNumbers ? 0 : tdQty).toLocaleString()} • TB{" "}
+              {(invalidNumbers ? 0 : tbQty).toLocaleString()}
             </span>
-          </div>
-          <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-200">
-            <div
-              className={`h-full transition-all duration-150 ${
-                overCapacity
-                  ? "bg-rose-500"
-                  : totalQty === TRUCK_CAPACITY
-                    ? "bg-emerald-500"
-                    : "bg-blue-600"
-              }`}
-              style={{
-                width: `${Math.min(100, (totalQty / TRUCK_CAPACITY) * 100)}%`,
-              }}
-            />
           </div>
         </div>
 
@@ -413,7 +377,7 @@ export function TripFormCard({
 
         <button
           type="submit"
-          disabled={submitting || overCapacity || invalidNumbers}
+          disabled={submitting || invalidNumbers}
           className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white shadow-xs transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
         >
           <PlusCircle className="h-4 w-4" />

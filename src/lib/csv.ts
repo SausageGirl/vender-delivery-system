@@ -1,5 +1,5 @@
 import { formatBangkokTime, formatThaiDate } from "./calculations";
-import { PARTS, STATUS_META, TRUCK_CAPACITY } from "./constants";
+import { PARTS, STATUS_META } from "./constants";
 import type { DailyDataResponse } from "./types";
 
 const FORMULA_PREFIX = /^[=+\-@\t\r]/;
@@ -104,7 +104,7 @@ export function buildDailyCsv(data: DailyDataResponse): string {
   );
   lines.push("");
 
-  lines.push(rowToCsv([{ v: `บันทึกรอบรถส่งงาน (แต่ละเที่ยวส่งรวม TD + TB ได้ไม่เกิน ${TRUCK_CAPACITY} ตัว)` }]));
+  lines.push(rowToCsv([{ v: "บันทึกรอบรถส่งงาน" }]));
   lines.push(
     rowToCsv([
       { v: "เที่ยวที่" },
@@ -113,7 +113,6 @@ export function buildDailyCsv(data: DailyDataResponse): string {
       { v: `TD (${PARTS.TD.code})` },
       { v: `TB (${PARTS.TB.code})` },
       { v: "รวมจำนวน /เที่ยว" },
-      { v: `ความจุคงเหลือ (จาก ${TRUCK_CAPACITY})` },
       { v: "Gap TD" },
       { v: "Gap TB" },
       { v: "เวลารถออก" },
@@ -135,7 +134,6 @@ export function buildDailyCsv(data: DailyDataResponse): string {
           { v: trip.tdQty },
           { v: trip.tbQty },
           { v: trip.totalQty },
-          { v: trip.remainingCapacity },
           { v: trip.runningGapTd },
           { v: trip.runningGapTb },
           { v: trip.departureTime || formatBangkokTime(trip.createdAt).slice(0, 5), text: true },

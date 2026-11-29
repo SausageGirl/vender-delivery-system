@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AlertTriangle, Save, X } from "lucide-react";
-import { PARTS, STATUS_META, TRUCK_CAPACITY } from "@/lib/constants";
+import { PARTS, STATUS_META } from "@/lib/constants";
 import type { DeliveryStatus, DeliveryTrip, Truck } from "@/lib/types";
 
 interface EditTripModalProps {
@@ -58,19 +58,11 @@ export function EditTripModal({
   const isInvalidNum =
     Number.isNaN(tdQty) || Number.isNaN(tbQty) || tdQty < 0 || tbQty < 0;
   const total = isInvalidNum ? 0 : tdQty + tbQty;
-  const remaining = TRUCK_CAPACITY - total;
-  const overCapacity = !isInvalidNum && total > TRUCK_CAPACITY;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isInvalidNum) {
       setLocalError("กรุณากรอกจำนวนเป็นตัวเลขจำนวนเต็มตั้งแต่ 0 ขึ้นไป");
-      return;
-    }
-    if (overCapacity) {
-      setLocalError(
-        `ยอดรวมต่อเที่ยว (${total} ชิ้น) เกินความจุรถสูงสุด ${TRUCK_CAPACITY} ชิ้น`,
-      );
       return;
     }
     setLocalError(null);
@@ -101,7 +93,7 @@ export function EditTripModal({
               แก้ไขรายการเที่ยวที่ {trip.tripNumber}
             </h3>
             <p className="text-xs text-slate-500">
-              วันที่ {trip.deliveryDate} • ความจุสูงสุด {TRUCK_CAPACITY} ชิ้น/เที่ยว
+              วันที่ {trip.deliveryDate} • กรอกจำนวนได้อย่างอิสระ
             </p>
           </div>
           <button
@@ -139,7 +131,6 @@ export function EditTripModal({
               <input
                 type="number"
                 min={0}
-                max={TRUCK_CAPACITY}
                 step={1}
                 inputMode="numeric"
                 value={tdInput}
@@ -154,7 +145,6 @@ export function EditTripModal({
               <input
                 type="number"
                 min={0}
-                max={TRUCK_CAPACITY}
                 step={1}
                 inputMode="numeric"
                 value={tbInput}
@@ -164,36 +154,18 @@ export function EditTripModal({
             </div>
           </div>
 
-          <div
-            className={`rounded-xl border px-3.5 py-2.5 text-xs ${
-              overCapacity
-                ? "border-rose-300 bg-rose-50 text-rose-800"
-                : "border-slate-200 bg-slate-50 text-slate-700"
-            }`}
-          >
+          <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-700">
             <div className="flex items-center justify-between font-semibold tabular-nums">
               <span>
-                บรรทุกรวม: {total} / {TRUCK_CAPACITY} ชิ้น
+                รวมจำนวนเที่ยวนี้:{" "}
+                <span className="text-sm font-extrabold text-slate-900">
+                  {total.toLocaleString()} ชิ้น
+                </span>
               </span>
-              <span className={overCapacity ? "text-rose-700" : "text-emerald-700"}>
-                {overCapacity
-                  ? `เกินความจุ ${Math.abs(remaining)} ชิ้น`
-                  : `เหลือความจุ ${remaining} ชิ้น`}
+              <span className="text-slate-500">
+                TD {(isInvalidNum ? 0 : tdQty).toLocaleString()} • TB{" "}
+                {(isInvalidNum ? 0 : tbQty).toLocaleString()}
               </span>
-            </div>
-            <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-200">
-              <div
-                className={`h-full transition-all ${
-                  overCapacity
-                    ? "bg-rose-500"
-                    : total === TRUCK_CAPACITY
-                      ? "bg-emerald-500"
-                      : "bg-blue-500"
-                }`}
-                style={{
-                  width: `${Math.min(100, (total / TRUCK_CAPACITY) * 100)}%`,
-                }}
-              />
             </div>
           </div>
 
@@ -272,7 +244,7 @@ export function EditTripModal({
             </button>
             <button
               type="submit"
-              disabled={saving || overCapacity || isInvalidNum}
+              disabled={saving || isInvalidNum}
               className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50 cursor-pointer"
             >
               <Save className="h-4 w-4" />

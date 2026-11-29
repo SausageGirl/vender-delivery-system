@@ -542,7 +542,7 @@ export async function renderLineSummaryCanvas(
   ctx.font = `500 11px ${FONT_STACK}`;
   ctx.textAlign = "left";
   ctx.textBaseline = "top";
-  ctx.fillText("ความจุรถ 72 ชิ้น/เที่ยว • ระบบติดตามยอดส่งถัง (LG)", pad, footerY);
+  ctx.fillText("LINE DRYER — PART TUB DRUM • ระบบติดตามยอดส่งถัง (LG)", pad, footerY);
 
   ctx.textAlign = "right";
   ctx.fillText(

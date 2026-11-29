@@ -6,7 +6,7 @@ import {
   formatSignedGap,
   formatThaiDate,
 } from "@/lib/calculations";
-import { PARTS, STATUS_META, TRUCK_CAPACITY } from "@/lib/constants";
+import { PARTS, STATUS_META } from "@/lib/constants";
 import type { DailyDataResponse } from "@/lib/types";
 import { StatusBadge } from "./StatusBadge";
 
@@ -213,7 +213,7 @@ export function PrintReport({ data }: PrintReportProps) {
       {/* Trip Log */}
       <div className="mb-5">
         <h2 className="text-sm font-bold text-slate-900 mb-2">
-          2. บันทึกรอบรถส่งงาน ({trips.length} เที่ยว • ไม่เกิน {TRUCK_CAPACITY} ชิ้น/เที่ยว)
+          2. บันทึกรอบรถส่งงาน ({trips.length} เที่ยว)
         </h2>
         <table className="w-full border-collapse text-xs">
           <thead>
