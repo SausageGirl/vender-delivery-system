@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Check, Copy, Download, Share2, X } from "lucide-react";
-import { formatThaiDate } from "@/lib/calculations";
+import { formatSignedGap, formatThaiDate } from "@/lib/calculations";
 import { renderLineSummaryCanvas } from "@/lib/lineCardCanvas";
 import type { DailyDataResponse } from "@/lib/types";
 
@@ -110,7 +110,7 @@ export function LineSummaryModal({
       ) {
         await navigator.share({
           title: `สรุปยอดส่งถัง ${formatThaiDate(data.date, "short")}`,
-          text: `สรุปยอดส่งถังประจำวันที่ ${formatThaiDate(data.date, "short")} | Plan ${data.summary.totalPlan} | ส่งจริง ${data.summary.totalDelivered} | Gap ${data.summary.totalGap}`,
+          text: `สรุปยอดส่งถังประจำวันที่ ${formatThaiDate(data.date, "short")} | Plan ${data.summary.totalPlan} | Stock LG ${data.summary.totalStockLg} | ส่งแล้ว ${data.summary.totalDelivered} | Gap ${formatSignedGap(data.summary.totalGap)}`,
           files: [file],
         });
         setFeedback("เปิดหน้าต่างแชร์เรียบร้อยแล้ว");

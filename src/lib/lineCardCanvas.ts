@@ -1,4 +1,8 @@
-import { formatBangkokDateTime, formatThaiDate } from "./calculations";
+import {
+  formatBangkokDateTime,
+  formatSignedGap,
+  formatThaiDate,
+} from "./calculations";
 import { PARTS, STATUS_META } from "./constants";
 import type { DailyDataResponse, DeliveryStatus } from "./types";
 
@@ -67,7 +71,7 @@ function drawStatusPill(
 
   const dotR = 4.5;
   ctx.beginPath();
-  ctx.arc(x + 15, y + h / 2, dotR, 0, Math.PI * 2);
+  ctx.arc(x + 14, y + h / 2, dotR, 0, Math.PI * 2);
   ctx.fillStyle = palette.dot;
   ctx.fill();
 
@@ -75,15 +79,10 @@ function drawStatusPill(
   ctx.font = `700 ${fontSize}px ${FONT_STACK}`;
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  ctx.fillText(label, x + 26, y + h / 2 + 0.5);
+  ctx.fillText(label, x + 24, y + h / 2 + 0.5);
 }
 
 function formatNum(n: number): string {
-  return n.toLocaleString("en-US");
-}
-
-function formatGap(n: number): string {
-  if (n < 0) return `+${Math.abs(n).toLocaleString("en-US")} เกินแผน`;
   return n.toLocaleString("en-US");
 }
 
@@ -95,8 +94,8 @@ export async function renderLineSummaryCanvas(
     await document.fonts.ready;
   }
 
-  const logicalWidth = 560;
-  const logicalHeight = 760;
+  const logicalWidth = 580;
+  const logicalHeight = 770;
   const scale = 2;
 
   canvas.width = logicalWidth * scale;
@@ -150,46 +149,46 @@ export async function renderLineSummaryCanvas(
   ctx.font = `600 11px ${FONT_STACK}`;
   ctx.textAlign = "left";
   ctx.textBaseline = "top";
-  ctx.fillText("DELIVERY TUB / DRUM TRACKING REPORT", pad + 6, 30);
+  ctx.fillText("LG LINE DRYER — PART TUB DRUM DELIVERY REPORT", pad + 4, 30);
 
   ctx.fillStyle = "#ffffff";
   ctx.font = `700 22px ${FONT_STACK}`;
-  ctx.fillText("สรุปยอดส่งถังประจำวัน", pad + 6, 50);
+  ctx.fillText("สรุปยอดส่งถังประจำวัน", pad + 4, 50);
 
   ctx.fillStyle = "#e2e8f0";
   ctx.font = `600 14px ${FONT_STACK}`;
-  ctx.fillText(formatThaiDate(date, "long"), pad + 6, 86);
+  ctx.fillText(formatThaiDate(date, "long"), pad + 4, 86);
 
   ctx.fillStyle = "#94a3b8";
   ctx.font = `500 12px ${FONT_STACK}`;
-  ctx.fillText(`วันที่ (ISO): ${date}`, pad + 6, 110);
+  ctx.fillText(`วันที่ (ISO): ${date} • รวม Stock LG ค้างจากเมื่อวาน`, pad + 4, 110);
 
   // Overall status badge top-right
   drawStatusPill(
     ctx,
     summary.overallStatus,
-    logicalWidth - pad - 104,
+    logicalWidth - pad - 100,
     48,
-    98,
+    96,
     36,
     15,
   );
 
   // Progress % label under badge
   ctx.fillStyle = "#cbd5e1";
-  ctx.font = `700 14px ${FONT_STACK}`;
+  ctx.font = `700 13.5px ${FONT_STACK}`;
   ctx.textAlign = "right";
   ctx.textBaseline = "top";
   ctx.fillText(
     `ความคืบหน้า ${summary.totalProgressPct}%`,
-    logicalWidth - pad - 6,
+    logicalWidth - pad - 4,
     94,
   );
 
-  // Section 1: 3 Big KPI boxes (Total Plan, Total Delivered, Remaining Gap)
+  // Section 1: 4 KPI boxes (Total Plan, Stock LG, ส่งแล้ว, Gap)
   const kpiY = 164;
-  const kpiGap = 12;
-  const kpiW = (innerW - kpiGap * 2) / 3;
+  const kpiGap = 10;
+  const kpiW = (innerW - kpiGap * 3) / 4;
   const kpiH = 92;
 
   const kpis = [
@@ -197,37 +196,33 @@ export async function renderLineSummaryCanvas(
       label: "Total Plan",
       sub: "แผนทั้งหมด",
       value: formatNum(summary.totalPlan),
-      unit: "ชิ้น",
       bg: "#f8fafc",
       border: "#e2e8f0",
       valColor: "#0f172a",
     },
     {
-      label: "ส่งจริงรวม",
-      sub: "Total Delivery",
+      label: "Stock LG",
+      sub: "สต็อกค้างเมื่อวาน",
+      value: formatNum(summary.totalStockLg),
+      bg: "#f5f3ff",
+      border: "#ddd6fe",
+      valColor: "#6d28d9",
+    },
+    {
+      label: "ส่งแล้วจำนวน",
+      sub: "ส่งจริงวันนี้",
       value: formatNum(summary.totalDelivered),
-      unit: "ชิ้น",
       bg: "#eff6ff",
       border: "#bfdbfe",
       valColor: "#1d4ed8",
     },
     {
       label: "Gap คงเหลือ",
-      sub: summary.totalGap < 0 ? "เกินแผน" : "Remaining Gap",
-      value: summary.totalGap < 0 ? `+${formatNum(Math.abs(summary.totalGap))}` : formatNum(summary.totalGap),
-      unit: "ชิ้น",
-      bg:
-        summary.totalGap <= 0 && summary.totalPlan > 0
-          ? "#ecfdf5"
-          : "#fffbeb",
-      border:
-        summary.totalGap <= 0 && summary.totalPlan > 0
-          ? "#a7f3d0"
-          : "#fde68a",
-      valColor:
-        summary.totalGap <= 0 && summary.totalPlan > 0
-          ? "#047857"
-          : "#b45309",
+      sub: summary.totalGap >= 0 ? "ครบ/เกินแผน" : "ยังขาดอีก",
+      value: formatSignedGap(summary.totalGap),
+      bg: summary.totalGap >= 0 && summary.totalPlan > 0 ? "#ecfdf5" : "#fef2f2",
+      border: summary.totalGap >= 0 && summary.totalPlan > 0 ? "#a7f3d0" : "#fecaca",
+      valColor: summary.totalGap >= 0 && summary.totalPlan > 0 ? "#047857" : "#b91c1c",
     },
   ];
 
@@ -241,23 +236,18 @@ export async function renderLineSummaryCanvas(
     ctx.stroke();
 
     ctx.fillStyle = "#475569";
-    ctx.font = `700 12px ${FONT_STACK}`;
+    ctx.font = `700 11.5px ${FONT_STACK}`;
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
-    ctx.fillText(k.label, x + 12, kpiY + 12);
+    ctx.fillText(k.label, x + 10, kpiY + 12);
 
-    ctx.fillStyle = "#94a3b8";
+    ctx.fillStyle = "#64748b";
     ctx.font = `500 10px ${FONT_STACK}`;
-    ctx.fillText(k.sub, x + 12, kpiY + 29);
+    ctx.fillText(k.sub, x + 10, kpiY + 29);
 
     ctx.fillStyle = k.valColor;
-    ctx.font = `800 26px ${FONT_STACK}`;
-    ctx.fillText(k.value, x + 12, kpiY + 49);
-
-    const valW = ctx.measureText(k.value).width;
-    ctx.fillStyle = "#64748b";
-    ctx.font = `600 12px ${FONT_STACK}`;
-    ctx.fillText(k.unit, x + 16 + valW, kpiY + 61);
+    ctx.font = `800 22px ${FONT_STACK}`;
+    ctx.fillText(k.value, x + 10, kpiY + 51);
   });
 
   // Overall progress bar
@@ -274,16 +264,16 @@ export async function renderLineSummaryCanvas(
     ctx.fill();
   }
 
-  // Section 2: TD / TB Plan vs Delivered vs Gap Table
+  // Section 2: TD / TB Plan + Stock LG + Delivered + Gap Table
   const tableY = barY + 28;
   ctx.fillStyle = "#0f172a";
   ctx.font = `700 14px ${FONT_STACK}`;
   ctx.textAlign = "left";
   ctx.textBaseline = "top";
-  ctx.fillText("รายละเอียดแยกตามรุ่นชิ้นงาน (TD / TB)", pad, tableY);
+  ctx.fillText("สรุปยอดแยกตามรุ่น (Gap = Stock LG + ส่งแล้ว - Total Plan)", pad, tableY);
 
   const tblTop = tableY + 26;
-  const tblH = 192;
+  const tblH = 194;
   roundRect(ctx, pad, tblTop, innerW, tblH, 12);
   ctx.fillStyle = "#ffffff";
   ctx.fill();
@@ -301,28 +291,31 @@ export async function renderLineSummaryCanvas(
   ctx.fillStyle = "#f1f5f9";
   ctx.fillRect(pad + 1, tblTop + 26, innerW - 2, 12);
 
-  const colPartX = pad + 14;
-  const colPlanX = pad + 210;
-  const colActX = pad + 292;
-  const colGapX = pad + 382;
-  const colStatusX = pad + 408;
+  const colPartX = pad + 12;
+  const colPlanX = pad + 188;
+  const colStockX = pad + 260;
+  const colActX = pad + 332;
+  const colGapX = pad + 422;
+  const colStatusX = pad + 436;
 
   ctx.fillStyle = "#475569";
-  ctx.font = `700 12px ${FONT_STACK}`;
+  ctx.font = `700 11.5px ${FONT_STACK}`;
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
   ctx.fillText("รุ่น / Part No.", colPartX, tblTop + 19);
   ctx.textAlign = "right";
   ctx.fillText("Plan", colPlanX, tblTop + 19);
-  ctx.fillText("ส่งจริง", colActX, tblTop + 19);
+  ctx.fillText("Stock LG", colStockX, tblTop + 19);
+  ctx.fillText("ส่งแล้ว", colActX, tblTop + 19);
   ctx.fillText("Gap", colGapX, tblTop + 19);
   ctx.textAlign = "center";
-  ctx.fillText("สถานะ", colStatusX + 46, tblTop + 19);
+  ctx.fillText("สถานะ", colStatusX + 42, tblTop + 19);
 
   const rows: Array<{
     title: string;
     subtitle: string;
     plan: number;
+    stockLg: number;
     delivered: number;
     gap: number;
     status: DeliveryStatus;
@@ -332,6 +325,7 @@ export async function renderLineSummaryCanvas(
       title: PARTS.TD.label,
       subtitle: PARTS.TD.code,
       plan: summary.tdPlan,
+      stockLg: summary.tdStockLg,
       delivered: summary.tdDelivered,
       gap: summary.tdGap,
       status: summary.tdStatus,
@@ -340,6 +334,7 @@ export async function renderLineSummaryCanvas(
       title: PARTS.TB.label,
       subtitle: PARTS.TB.code,
       plan: summary.tbPlan,
+      stockLg: summary.tbStockLg,
       delivered: summary.tbDelivered,
       gap: summary.tbGap,
       status: summary.tbStatus,
@@ -348,6 +343,7 @@ export async function renderLineSummaryCanvas(
       title: "รวมทั้งหมด",
       subtitle: "TD + TB",
       plan: summary.totalPlan,
+      stockLg: summary.totalStockLg,
       delivered: summary.totalDelivered,
       gap: summary.totalGap,
       status: summary.overallStatus,
@@ -356,10 +352,10 @@ export async function renderLineSummaryCanvas(
   ];
 
   rows.forEach((row, idx) => {
-    const rTop = tblTop + 38 + idx * 51;
+    const rTop = tblTop + 38 + idx * 52;
     if (row.isTotal) {
       ctx.fillStyle = "#f8fafc";
-      ctx.fillRect(pad + 1, rTop, innerW - 2, 50);
+      ctx.fillRect(pad + 1, rTop, innerW - 2, 51);
     }
     ctx.strokeStyle = "#e2e8f0";
     ctx.lineWidth = 1;
@@ -368,35 +364,39 @@ export async function renderLineSummaryCanvas(
     ctx.lineTo(pad + innerW, rTop);
     ctx.stroke();
 
-    const midY = rTop + 25.5;
+    const midY = rTop + 26;
     ctx.textAlign = "left";
     ctx.fillStyle = "#0f172a";
-    ctx.font = `700 14px ${FONT_STACK}`;
+    ctx.font = `700 13.5px ${FONT_STACK}`;
     ctx.fillText(row.title, colPartX, rTop + 18);
 
     ctx.fillStyle = "#64748b";
-    ctx.font = `500 11px ${FONT_STACK}`;
-    ctx.fillText(row.subtitle, colPartX, rTop + 35);
+    ctx.font = `500 10.5px ${FONT_STACK}`;
+    ctx.fillText(row.subtitle, colPartX, rTop + 36);
 
     ctx.textAlign = "right";
     ctx.fillStyle = "#334155";
-    ctx.font = `${row.isTotal ? 700 : 600} 15px ${FONT_STACK}`;
+    ctx.font = `${row.isTotal ? 700 : 600} 14px ${FONT_STACK}`;
     ctx.fillText(formatNum(row.plan), colPlanX, midY);
 
+    ctx.fillStyle = "#6d28d9";
+    ctx.font = `700 14px ${FONT_STACK}`;
+    ctx.fillText(formatNum(row.stockLg), colStockX, midY);
+
     ctx.fillStyle = "#1d4ed8";
-    ctx.font = `700 15px ${FONT_STACK}`;
+    ctx.font = `700 14px ${FONT_STACK}`;
     ctx.fillText(formatNum(row.delivered), colActX, midY);
 
     ctx.fillStyle =
-      row.gap <= 0 && row.plan > 0
+      row.gap >= 0 && row.plan > 0
         ? "#059669"
-        : row.gap > 0
-          ? "#b45309"
+        : row.gap < 0
+          ? "#b91c1c"
           : "#334155";
-    ctx.font = `700 14px ${FONT_STACK}`;
-    ctx.fillText(formatGap(row.gap), colGapX, midY);
+    ctx.font = `800 14px ${FONT_STACK}`;
+    ctx.fillText(formatSignedGap(row.gap), colGapX, midY);
 
-    drawStatusPill(ctx, row.status, colStatusX + 6, rTop + 12, 82, 27, 12);
+    drawStatusPill(ctx, row.status, colStatusX + 2, rTop + 13, 82, 26, 11.5);
   });
 
   // Section 3: Trips & Truck Status Breakdown (11 trucks)
@@ -520,7 +520,6 @@ export async function renderLineSummaryCanvas(
 
   ctx.fillStyle = "#0f172a";
   ctx.font = `500 11.5px ${FONT_STACK}`;
-  // Truncate cleanly if wide
   let displayLine = truckSummaryLine;
   while (
     ctx.measureText(displayLine).width > innerW - 24 &&
@@ -543,7 +542,7 @@ export async function renderLineSummaryCanvas(
   ctx.font = `500 11px ${FONT_STACK}`;
   ctx.textAlign = "left";
   ctx.textBaseline = "top";
-  ctx.fillText("ความจุรถ 72 ชิ้น/เที่ยว • ระบบติดตามยอดส่งถัง", pad, footerY);
+  ctx.fillText("ความจุรถ 72 ชิ้น/เที่ยว • ระบบติดตามยอดส่งถัง (LG)", pad, footerY);
 
   ctx.textAlign = "right";
   ctx.fillText(

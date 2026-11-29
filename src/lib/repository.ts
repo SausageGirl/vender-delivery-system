@@ -1,8 +1,10 @@
 import {
+  attachRunningGaps,
   computeDailySummary,
   defaultTripStatus,
   isDeliveryStatus,
   isValidIsoDate,
+  sanitizeDepartureTime,
   sanitizeNote,
   validatePlanQuantities,
   validateTripQuantities,
@@ -29,6 +31,8 @@ interface PlanRow {
   delivery_date: string;
   td_plan: number;
   tb_plan: number;
+  td_stock_lg: number;
+  tb_stock_lg: number;
   updated_at: string | Date;
 }
 
@@ -41,6 +45,7 @@ interface TripRow {
   license_plate: string;
   td_qty: number;
   tb_qty: number;
+  departure_time: string;
   status: string;
   note: string;
   created_at: string | Date;
@@ -83,6 +88,9 @@ function mapTrip(row: TripRow): DeliveryTrip {
     tbQty,
     totalQty,
     remainingCapacity: Math.max(0, TRUCK_CAPACITY - totalQty),
+    runningGapTd: 0,
+    runningGapTb: 0,
+    departureTime: row.departure_time ?? "",
     status,
     note: row.note ?? "",
     createdAt: toIsoString(row.created_at),
@@ -115,7 +123,7 @@ async function fetchDailyWithQuery(
        ORDER BY display_order ASC, id ASC`,
     ),
     query<PlanRow>(
-      `SELECT delivery_date, td_plan, tb_plan, updated_at
+      `SELECT delivery_date, td_plan, tb_plan, td_stock_lg, tb_stock_lg, updated_at
        FROM daily_plans
        WHERE delivery_date = $1`,
       [date],
@@ -123,7 +131,7 @@ async function fetchDailyWithQuery(
     query<TripRow>(
       `SELECT t.id, t.delivery_date, t.trip_number, t.truck_id,
               tr.driver_name, tr.license_plate,
-              t.td_qty, t.tb_qty, t.status, t.note,
+              t.td_qty, t.tb_qty, t.departure_time, t.status, t.note,
               t.created_at, t.updated_at
        FROM delivery_trips t
        INNER JOIN trucks tr ON tr.id = t.truck_id
@@ -148,15 +156,19 @@ async function fetchDailyWithQuery(
         deliveryDate: planRows[0].delivery_date,
         tdPlan: Number(planRows[0].td_plan),
         tbPlan: Number(planRows[0].tb_plan),
+        tdStockLg: Number(planRows[0].td_stock_lg ?? 0),
+        tbStockLg: Number(planRows[0].tb_stock_lg ?? 0),
         updatedAt: toIsoString(planRows[0].updated_at),
       }
     : {
         deliveryDate: date,
         tdPlan: 0,
         tbPlan: 0,
+        tdStockLg: 0,
+        tbStockLg: 0,
         updatedAt: null,
       };
-  const trips = tripRows.map(mapTrip);
+  const trips = attachRunningGaps(plan, tripRows.map(mapTrip));
   const summary = computeDailySummary(plan, trucks, trips);
   const historyDates = historyRows.map((r) => r.delivery_date);
 
@@ -179,24 +191,39 @@ export async function upsertDailyPlan(input: {
   date: unknown;
   tdPlan: unknown;
   tbPlan: unknown;
+  tdStockLg?: unknown;
+  tbStockLg?: unknown;
 }): Promise<DailyDataResponse> {
   if (typeof input.date !== "string" || !isValidIsoDate(input.date)) {
     throw new DomainError("รูปแบบวันที่ไม่ถูกต้อง (ต้องเป็น YYYY-MM-DD)", 400);
   }
-  const validated = validatePlanQuantities(input.tdPlan, input.tbPlan);
+  const validated = validatePlanQuantities(
+    input.tdPlan,
+    input.tbPlan,
+    input.tdStockLg ?? 0,
+    input.tbStockLg ?? 0,
+  );
   if (!validated.ok) {
     throw new DomainError(validated.error, 400);
   }
 
   return withTransaction(async (query) => {
     await query(
-      `INSERT INTO daily_plans (delivery_date, td_plan, tb_plan, updated_at)
-       VALUES ($1, $2, $3, NOW())
+      `INSERT INTO daily_plans (delivery_date, td_plan, tb_plan, td_stock_lg, tb_stock_lg, updated_at)
+       VALUES ($1, $2, $3, $4, $5, NOW())
        ON CONFLICT (delivery_date)
        DO UPDATE SET td_plan = EXCLUDED.td_plan,
                      tb_plan = EXCLUDED.tb_plan,
+                     td_stock_lg = EXCLUDED.td_stock_lg,
+                     tb_stock_lg = EXCLUDED.tb_stock_lg,
                      updated_at = NOW()`,
-      [input.date, validated.tdPlan, validated.tbPlan],
+      [
+        input.date,
+        validated.tdPlan,
+        validated.tbPlan,
+        validated.tdStockLg,
+        validated.tbStockLg,
+      ],
     );
     return fetchDailyWithQuery(query, input.date as string);
   });
@@ -207,6 +234,7 @@ export async function createTrip(input: {
   truckId: unknown;
   tdQty: unknown;
   tbQty: unknown;
+  departureTime?: unknown;
   status?: unknown;
   note?: unknown;
 }): Promise<{ createdTripId: number; data: DailyDataResponse }> {
@@ -236,6 +264,7 @@ export async function createTrip(input: {
   }
 
   const note = sanitizeNote(input.note);
+  const departureTime = sanitizeDepartureTime(input.departureTime);
   const dateStr = input.date;
   const truckId = input.truckId;
 
@@ -265,10 +294,19 @@ export async function createTrip(input: {
 
     const inserted = await query<{ id: number }>(
       `INSERT INTO delivery_trips
-         (delivery_date, trip_number, truck_id, td_qty, tb_qty, status, note, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW())
+         (delivery_date, trip_number, truck_id, td_qty, tb_qty, departure_time, status, note, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), NOW())
        RETURNING id`,
-      [dateStr, nextTripNumber, truckId, qtyCheck.tdQty, qtyCheck.tbQty, status, note],
+      [
+        dateStr,
+        nextTripNumber,
+        truckId,
+        qtyCheck.tdQty,
+        qtyCheck.tbQty,
+        departureTime,
+        status,
+        note,
+      ],
     );
 
     const data = await fetchDailyWithQuery(query, dateStr);
@@ -282,6 +320,7 @@ export async function updateTrip(
     truckId?: unknown;
     tdQty?: unknown;
     tbQty?: unknown;
+    departureTime?: unknown;
     status?: unknown;
     note?: unknown;
   },
@@ -297,10 +336,11 @@ export async function updateTrip(
       truck_id: number;
       td_qty: number;
       tb_qty: number;
+      departure_time: string;
       status: string;
       note: string;
     }>(
-      `SELECT id, delivery_date, truck_id, td_qty, tb_qty, status, note
+      `SELECT id, delivery_date, truck_id, td_qty, tb_qty, departure_time, status, note
        FROM delivery_trips
        WHERE id = $1`,
       [tripId],
@@ -351,17 +391,30 @@ export async function updateTrip(
 
     const nextNote =
       input.note !== undefined ? sanitizeNote(input.note) : existing.note;
+    const nextDepartureTime =
+      input.departureTime !== undefined
+        ? sanitizeDepartureTime(input.departureTime)
+        : (existing.departure_time ?? "");
 
     await query(
       `UPDATE delivery_trips
        SET truck_id = $1,
            td_qty = $2,
            tb_qty = $3,
-           status = $4,
-           note = $5,
+           departure_time = $4,
+           status = $5,
+           note = $6,
            updated_at = NOW()
-       WHERE id = $6`,
-      [nextTruckId, qtyCheck.tdQty, qtyCheck.tbQty, nextStatus, nextNote, tripId],
+       WHERE id = $7`,
+      [
+        nextTruckId,
+        qtyCheck.tdQty,
+        qtyCheck.tbQty,
+        nextDepartureTime,
+        nextStatus,
+        nextNote,
+        tripId,
+      ],
     );
 
     return fetchDailyWithQuery(query, existing.delivery_date);

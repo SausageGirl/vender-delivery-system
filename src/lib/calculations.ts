@@ -30,6 +30,15 @@ export function getTodayBangkokIso(now: Date = new Date()): string {
   }).format(now);
 }
 
+export function getCurrentBangkokHHMM(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: BANGKOK_TIMEZONE,
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(now);
+}
+
 export function shiftIsoDate(isoDate: string, deltaDays: number): string {
   const [y, m, d] = isoDate.split("-").map(Number);
   const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
@@ -146,30 +155,37 @@ export function validateTripQuantities(
 export function validatePlanQuantities(
   tdPlan: unknown,
   tbPlan: unknown,
-): { ok: true; tdPlan: number; tbPlan: number } | { ok: false; error: string } {
-  if (
-    typeof tdPlan !== "number" ||
-    !Number.isInteger(tdPlan) ||
-    tdPlan < 0 ||
-    tdPlan > MAX_PLAN_QTY
-  ) {
-    return {
-      ok: false,
-      error: `แผน TD ต้องเป็นจำนวนเต็มระหว่าง 0 ถึง ${MAX_PLAN_QTY.toLocaleString()}`,
-    };
+  tdStockLg: unknown = 0,
+  tbStockLg: unknown = 0,
+):
+  | { ok: true; tdPlan: number; tbPlan: number; tdStockLg: number; tbStockLg: number }
+  | { ok: false; error: string } {
+  const fields: Array<{ label: string; value: unknown }> = [
+    { label: "แผน TD", value: tdPlan },
+    { label: "แผน TB", value: tbPlan },
+    { label: "Stock LG (TD)", value: tdStockLg },
+    { label: "Stock LG (TB)", value: tbStockLg },
+  ];
+  for (const field of fields) {
+    if (
+      typeof field.value !== "number" ||
+      !Number.isInteger(field.value) ||
+      field.value < 0 ||
+      field.value > MAX_PLAN_QTY
+    ) {
+      return {
+        ok: false,
+        error: `${field.label} ต้องเป็นจำนวนเต็มระหว่าง 0 ถึง ${MAX_PLAN_QTY.toLocaleString()}`,
+      };
+    }
   }
-  if (
-    typeof tbPlan !== "number" ||
-    !Number.isInteger(tbPlan) ||
-    tbPlan < 0 ||
-    tbPlan > MAX_PLAN_QTY
-  ) {
-    return {
-      ok: false,
-      error: `แผน TB ต้องเป็นจำนวนเต็มระหว่าง 0 ถึง ${MAX_PLAN_QTY.toLocaleString()}`,
-    };
-  }
-  return { ok: true, tdPlan, tbPlan };
+  return {
+    ok: true,
+    tdPlan: tdPlan as number,
+    tbPlan: tbPlan as number,
+    tdStockLg: tdStockLg as number,
+    tbStockLg: tbStockLg as number,
+  };
 }
 
 export function sanitizeNote(note: unknown): string {
@@ -177,16 +193,38 @@ export function sanitizeNote(note: unknown): string {
   return note.trim().slice(0, MAX_NOTE_LENGTH);
 }
 
-export function computePartStatus(plan: number, delivered: number): DeliveryStatus {
+export function sanitizeDepartureTime(value: unknown): string {
+  if (typeof value !== "string") return "";
+  const trimmed = value.trim();
+  if (trimmed === "") return "";
+  const match = /^(\d{1,2}):(\d{2})$/.exec(trimmed);
+  if (!match) return "";
+  const h = Number(match[1]);
+  const m = Number(match[2]);
+  if (h < 0 || h > 23 || m < 0 || m > 59) return "";
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+export function computePartStatus(
+  plan: number,
+  stockLg: number,
+  delivered: number,
+): DeliveryStatus {
+  const covered = stockLg + delivered;
+  if (plan > 0 && covered >= plan) return "completed";
   if (delivered <= 0) return "waiting";
-  if (plan <= 0) return "completed";
-  if (delivered >= plan) return "completed";
+  if (plan <= 0 && delivered > 0) return "completed";
   return "in_progress";
 }
 
-export function computeProgressPct(plan: number, delivered: number): number {
-  if (plan <= 0) return delivered > 0 ? 100 : 0;
-  return Math.round((delivered / plan) * 1000) / 10;
+export function computeProgressPct(
+  plan: number,
+  stockLg: number,
+  delivered: number,
+): number {
+  const covered = stockLg + delivered;
+  if (plan <= 0) return covered > 0 ? 100 : 0;
+  return Math.round((covered / plan) * 1000) / 10;
 }
 
 export function computeTruckStatus(trips: DeliveryTrip[]): DeliveryStatus {
@@ -197,6 +235,28 @@ export function computeTruckStatus(trips: DeliveryTrip[]): DeliveryStatus {
   return "in_progress";
 }
 
+export function attachRunningGaps(
+  plan: DailyPlan,
+  trips: DeliveryTrip[],
+): DeliveryTrip[] {
+  let runningGapTd = plan.tdStockLg - plan.tdPlan;
+  let runningGapTb = plan.tbStockLg - plan.tbPlan;
+  return trips.map((trip) => {
+    runningGapTd += trip.tdQty;
+    runningGapTb += trip.tbQty;
+    return {
+      ...trip,
+      runningGapTd,
+      runningGapTb,
+    };
+  });
+}
+
+export function formatSignedGap(gap: number): string {
+  if (gap > 0) return `+${gap.toLocaleString("en-US")}`;
+  return gap.toLocaleString("en-US");
+}
+
 export function computeDailySummary(
   plan: DailyPlan,
   trucks: Truck[],
@@ -205,6 +265,14 @@ export function computeDailySummary(
   const tdPlan = plan.tdPlan;
   const tbPlan = plan.tbPlan;
   const totalPlan = tdPlan + tbPlan;
+
+  const tdStockLg = plan.tdStockLg;
+  const tbStockLg = plan.tbStockLg;
+  const totalStockLg = tdStockLg + tbStockLg;
+
+  const tdNetToDeliver = Math.max(0, tdPlan - tdStockLg);
+  const tbNetToDeliver = Math.max(0, tbPlan - tbStockLg);
+  const totalNetToDeliver = tdNetToDeliver + tbNetToDeliver;
 
   let tdDelivered = 0;
   let tbDelivered = 0;
@@ -221,20 +289,23 @@ export function computeDailySummary(
   }
 
   const totalDelivered = tdDelivered + tbDelivered;
-  const tdGap = tdPlan - tdDelivered;
-  const tbGap = tbPlan - tbDelivered;
-  const totalGap = totalPlan - totalDelivered;
 
-  const tdStatus = computePartStatus(tdPlan, tdDelivered);
-  const tbStatus = computePartStatus(tbPlan, tbDelivered);
+  // Signed Excel-style Gap: Stock LG + Delivered - Total Plan
+  // Negative means remaining shortage; 0 or positive means plan completed / surplus
+  const tdGap = tdStockLg + tdDelivered - tdPlan;
+  const tbGap = tbStockLg + tbDelivered - tbPlan;
+  const totalGap = totalStockLg + totalDelivered - totalPlan;
+
+  const tdStatus = computePartStatus(tdPlan, tdStockLg, tdDelivered);
+  const tbStatus = computePartStatus(tbPlan, tbStockLg, tbDelivered);
 
   let overallStatus: DeliveryStatus;
-  if (totalDelivered <= 0) {
+  if (totalPlan > 0 && tdGap >= 0 && tbGap >= 0) {
+    overallStatus = "completed";
+  } else if (totalDelivered <= 0) {
     overallStatus = tripStatusCounts.in_progress > 0 ? "in_progress" : "waiting";
   } else if (totalPlan <= 0) {
     overallStatus = tripStatusCounts.in_progress > 0 ? "in_progress" : "completed";
-  } else if (tdDelivered >= tdPlan && tbDelivered >= tbPlan) {
-    overallStatus = "completed";
   } else {
     overallStatus = "in_progress";
   }
@@ -279,15 +350,21 @@ export function computeDailySummary(
     tdPlan,
     tbPlan,
     totalPlan,
+    tdStockLg,
+    tbStockLg,
+    totalStockLg,
+    tdNetToDeliver,
+    tbNetToDeliver,
+    totalNetToDeliver,
     tdDelivered,
     tbDelivered,
     totalDelivered,
     tdGap,
     tbGap,
     totalGap,
-    tdProgressPct: computeProgressPct(tdPlan, tdDelivered),
-    tbProgressPct: computeProgressPct(tbPlan, tbDelivered),
-    totalProgressPct: computeProgressPct(totalPlan, totalDelivered),
+    tdProgressPct: computeProgressPct(tdPlan, tdStockLg, tdDelivered),
+    tbProgressPct: computeProgressPct(tbPlan, tbStockLg, tbDelivered),
+    totalProgressPct: computeProgressPct(totalPlan, totalStockLg, totalDelivered),
     tdStatus,
     tbStatus,
     overallStatus,

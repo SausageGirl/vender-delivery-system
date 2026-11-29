@@ -16,6 +16,7 @@ interface EditTripModalProps {
       truckId: number;
       tdQty: number;
       tbQty: number;
+      departureTime: string;
       status: DeliveryStatus;
       note: string;
     },
@@ -34,6 +35,7 @@ export function EditTripModal({
   const [truckId, setTruckId] = useState<number>(1);
   const [tdInput, setTdInput] = useState<string>("0");
   const [tbInput, setTbInput] = useState<string>("0");
+  const [departureTime, setDepartureTime] = useState<string>("");
   const [status, setStatus] = useState<DeliveryStatus>("completed");
   const [note, setNote] = useState<string>("");
   const [localError, setLocalError] = useState<string | null>(null);
@@ -43,6 +45,7 @@ export function EditTripModal({
     setTruckId(trip.truckId);
     setTdInput(String(trip.tdQty));
     setTbInput(String(trip.tbQty));
+    setDepartureTime(trip.departureTime || "");
     setStatus(trip.status);
     setNote(trip.note);
     setLocalError(null);
@@ -71,7 +74,14 @@ export function EditTripModal({
       return;
     }
     setLocalError(null);
-    await onSave(trip.id, { truckId, tdQty, tbQty, status, note });
+    await onSave(trip.id, {
+      truckId,
+      tdQty,
+      tbQty,
+      departureTime,
+      status,
+      note,
+    });
   };
 
   return (
@@ -106,7 +116,7 @@ export function EditTripModal({
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-              รถขนส่ง (ทะเบียน — พนักงานขับรถ)
+              รถขนส่ง (พนักงานขับรถ — ทะเบียน)
             </label>
             <select
               value={truckId}
@@ -115,7 +125,7 @@ export function EditTripModal({
             >
               {trucks.map((t) => (
                 <option key={t.id} value={t.id}>
-                  {t.licensePlate} — {t.driverName}
+                  {t.driverName} {t.licensePlate}
                 </option>
               ))}
             </select>
@@ -218,18 +228,31 @@ export function EditTripModal({
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              หมายเหตุ (ถ้ามี)
-            </label>
-            <input
-              type="text"
-              maxLength={300}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="เช่น รอบเช้า, ส่งด่วนสายการผลิต..."
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-            />
+          <div className="grid grid-cols-3 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                เวลารถออก
+              </label>
+              <input
+                type="time"
+                value={departureTime}
+                onChange={(e) => setDepartureTime(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm font-semibold tabular-nums text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+              />
+            </div>
+            <div className="col-span-2">
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                หมายเหตุ (ถ้ามี)
+              </label>
+              <input
+                type="text"
+                maxLength={300}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="เช่น มี Small part, ส่งด่วน..."
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+              />
+            </div>
           </div>
 
           {localError && (

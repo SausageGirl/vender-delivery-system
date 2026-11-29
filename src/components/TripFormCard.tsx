@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, PlusCircle, Truck as TruckIcon } from "lucide-react";
-import { defaultTripStatus } from "@/lib/calculations";
+import { AlertTriangle, Clock, PlusCircle, Truck as TruckIcon } from "lucide-react";
+import { defaultTripStatus, getCurrentBangkokHHMM } from "@/lib/calculations";
 import { PARTS, STATUS_META, TRUCK_CAPACITY } from "@/lib/constants";
 import type { DeliveryStatus, TruckDailySummary } from "@/lib/types";
 
@@ -17,6 +17,7 @@ interface TripFormCardProps {
     truckId: number;
     tdQty: number;
     tbQty: number;
+    departureTime: string;
     status: DeliveryStatus;
     note: string;
   }) => Promise<boolean>;
@@ -35,6 +36,9 @@ export function TripFormCard({
 }: TripFormCardProps) {
   const [tdInput, setTdInput] = useState<string>("");
   const [tbInput, setTbInput] = useState<string>("");
+  const [departureTime, setDepartureTime] = useState<string>(() =>
+    getCurrentBangkokHHMM(),
+  );
   const [status, setStatus] = useState<DeliveryStatus>("completed");
   const [statusTouched, setStatusTouched] = useState<boolean>(false);
   const [note, setNote] = useState<string>("");
@@ -86,6 +90,7 @@ export function TripFormCard({
       truckId: selectedTruckId,
       tdQty,
       tbQty,
+      departureTime,
       status,
       note,
     });
@@ -93,6 +98,7 @@ export function TripFormCard({
       setTdInput("");
       setTbInput("");
       setNote("");
+      setDepartureTime(getCurrentBangkokHHMM());
       setStatusTouched(false);
       setStatus("completed");
     }
@@ -110,10 +116,10 @@ export function TripFormCard({
           </div>
           <div>
             <h2 className="text-sm font-bold text-slate-900">
-              บันทึกยอดส่งจริง (เที่ยวที่ {nextTripNumber})
+              บันทึกรอบรถส่งงาน (เที่ยวที่ {nextTripNumber})
             </h2>
             <p className="text-xs text-slate-500">
-              จำกัดไม่เกิน {TRUCK_CAPACITY} ชิ้น/เที่ยว (TD + TB รวมกันได้)
+              แต่ละเที่ยวส่งรวม TD + TB ได้ไม่เกิน {TRUCK_CAPACITY} ชิ้น
             </p>
           </div>
         </div>
@@ -139,7 +145,7 @@ export function TripFormCard({
           >
             {truckSummaries.map(({ truck, tripCount }) => (
               <option key={truck.id} value={truck.id}>
-                {truck.licensePlate} — {truck.driverName}
+                {truck.driverName} {truck.licensePlate}
                 {tripCount > 0 ? ` (วิ่งแล้ว ${tripCount} เที่ยว)` : ""}
               </option>
             ))}
@@ -358,23 +364,41 @@ export function TripFormCard({
           </div>
         </div>
 
-        {/* Optional Note */}
-        <div>
-          <label
-            htmlFor="trip-note-input"
-            className="block text-xs font-bold text-slate-700 mb-1"
-          >
-            หมายเหตุ (ไม่บังคับ)
-          </label>
-          <input
-            id="trip-note-input"
-            type="text"
-            maxLength={300}
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder="เช่น รอบเช้า, ส่งงานด่วนไลน์ A..."
-            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-          />
+        {/* Departure Time + Note */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div>
+            <label
+              htmlFor="departure-time-input"
+              className="flex items-center gap-1 text-xs font-bold text-slate-700 mb-1"
+            >
+              <Clock className="h-3.5 w-3.5 text-slate-400" />
+              <span>เวลารถออก</span>
+            </label>
+            <input
+              id="departure-time-input"
+              type="time"
+              value={departureTime}
+              onChange={(e) => setDepartureTime(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-sm font-semibold tabular-nums text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <label
+              htmlFor="trip-note-input"
+              className="block text-xs font-bold text-slate-700 mb-1"
+            >
+              หมายเหตุ (ไม่บังคับ)
+            </label>
+            <input
+              id="trip-note-input"
+              type="text"
+              maxLength={300}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="เช่น มี Small part, รอบเช้า..."
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+            />
+          </div>
         </div>
 
         {formError && (

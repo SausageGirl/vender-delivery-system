@@ -26,7 +26,7 @@ export function buildDailyCsv(data: DailyDataResponse): string {
 
   lines.push(
     rowToCsv([
-      { v: "รายงานสรุปการส่งถังประจำวัน (Delivery Tub / Drum Tracking System)" },
+      { v: "รายงานการส่งงานเข้า LG | LINE DRYER - PART TUB DRUM" },
     ]),
   );
   lines.push(
@@ -49,23 +49,27 @@ export function buildDailyCsv(data: DailyDataResponse): string {
   );
   lines.push("");
 
-  lines.push(rowToCsv([{ v: "ตารางสรุปแผนและยอดส่งจริง" }]));
+  lines.push(rowToCsv([{ v: "สรุปยอดแยกตามรุ่น (Total Plan, Stock LG และยอดส่งจริง)" }]));
   lines.push(
     rowToCsv([
-      { v: "ประเภทชิ้นงาน" },
-      { v: "Part Number" },
+      { v: "Part No." },
+      { v: "รุ่น" },
       { v: "Total Plan (ชิ้น)" },
-      { v: "ยอดส่งจริง (ชิ้น)" },
-      { v: "Gap คงเหลือ (ชิ้น)" },
+      { v: "Stock LG (ชิ้น)" },
+      { v: "ต้องส่งเพิ่ม (Plan - Stock LG)" },
+      { v: "ส่งแล้วจำนวน (ชิ้น)" },
+      { v: "Gap (Stock LG + ส่งแล้ว - Plan)" },
       { v: "ความคืบหน้า (%)" },
       { v: "สถานะ" },
     ]),
   );
   lines.push(
     rowToCsv([
-      { v: PARTS.TD.label },
       { v: PARTS.TD.code },
+      { v: PARTS.TD.label },
       { v: summary.tdPlan },
+      { v: summary.tdStockLg },
+      { v: summary.tdNetToDeliver },
       { v: summary.tdDelivered },
       { v: summary.tdGap },
       { v: `${summary.tdProgressPct}%` },
@@ -74,9 +78,11 @@ export function buildDailyCsv(data: DailyDataResponse): string {
   );
   lines.push(
     rowToCsv([
-      { v: PARTS.TB.label },
       { v: PARTS.TB.code },
+      { v: PARTS.TB.label },
       { v: summary.tbPlan },
+      { v: summary.tbStockLg },
+      { v: summary.tbNetToDeliver },
       { v: summary.tbDelivered },
       { v: summary.tbGap },
       { v: `${summary.tbProgressPct}%` },
@@ -85,9 +91,11 @@ export function buildDailyCsv(data: DailyDataResponse): string {
   );
   lines.push(
     rowToCsv([
-      { v: "รวมทั้งหมด" },
       { v: "TD + TB" },
+      { v: "รวมทั้งหมด" },
       { v: summary.totalPlan },
+      { v: summary.totalStockLg },
+      { v: summary.totalNetToDeliver },
       { v: summary.totalDelivered },
       { v: summary.totalGap },
       { v: `${summary.totalProgressPct}%` },
@@ -96,7 +104,7 @@ export function buildDailyCsv(data: DailyDataResponse): string {
   );
   lines.push("");
 
-  lines.push(rowToCsv([{ v: "รายละเอียดการส่งรายเที่ยว" }]));
+  lines.push(rowToCsv([{ v: `บันทึกรอบรถส่งงาน (แต่ละเที่ยวส่งรวม TD + TB ได้ไม่เกิน ${TRUCK_CAPACITY} ตัว)` }]));
   lines.push(
     rowToCsv([
       { v: "เที่ยวที่" },
@@ -104,8 +112,11 @@ export function buildDailyCsv(data: DailyDataResponse): string {
       { v: "ชื่อพนักงานขับรถ" },
       { v: `TD (${PARTS.TD.code})` },
       { v: `TB (${PARTS.TB.code})` },
-      { v: "รวมต่อเที่ยว (ชิ้น)" },
+      { v: "รวมจำนวน /เที่ยว" },
       { v: `ความจุคงเหลือ (จาก ${TRUCK_CAPACITY})` },
+      { v: "Gap TD" },
+      { v: "Gap TB" },
+      { v: "เวลารถออก" },
       { v: "สถานะเที่ยว" },
       { v: "หมายเหตุ" },
       { v: "เวลาบันทึก (ICT)" },
@@ -125,6 +136,9 @@ export function buildDailyCsv(data: DailyDataResponse): string {
           { v: trip.tbQty },
           { v: trip.totalQty },
           { v: trip.remainingCapacity },
+          { v: trip.runningGapTd },
+          { v: trip.runningGapTb },
+          { v: trip.departureTime || formatBangkokTime(trip.createdAt).slice(0, 5), text: true },
           { v: STATUS_META[trip.status].label },
           { v: trip.note, text: true },
           { v: formatBangkokTime(trip.createdAt) },

@@ -12,6 +12,8 @@ export interface DailyPlan {
   deliveryDate: string;
   tdPlan: number;
   tbPlan: number;
+  tdStockLg: number;
+  tbStockLg: number;
   updatedAt: string | null;
 }
 
@@ -26,6 +28,9 @@ export interface DeliveryTrip {
   tbQty: number;
   totalQty: number;
   remainingCapacity: number;
+  runningGapTd: number;
+  runningGapTb: number;
+  departureTime: string;
   status: DeliveryStatus;
   note: string;
   createdAt: string;
@@ -48,9 +53,16 @@ export interface DailySummary {
   tdPlan: number;
   tbPlan: number;
   totalPlan: number;
+  tdStockLg: number;
+  tbStockLg: number;
+  totalStockLg: number;
+  tdNetToDeliver: number;
+  tbNetToDeliver: number;
+  totalNetToDeliver: number;
   tdDelivered: number;
   tbDelivered: number;
   totalDelivered: number;
+  /** Signed Excel-style Gap: Stock LG + Delivered - Total Plan (negative = still needed, >= 0 = completed/surplus) */
   tdGap: number;
   tbGap: number;
   totalGap: number;

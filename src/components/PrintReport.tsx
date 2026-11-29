@@ -3,6 +3,7 @@
 import {
   formatBangkokDateTime,
   formatBangkokTime,
+  formatSignedGap,
   formatThaiDate,
 } from "@/lib/calculations";
 import { PARTS, STATUS_META, TRUCK_CAPACITY } from "@/lib/constants";
@@ -21,7 +22,7 @@ export function PrintReport({ data }: PrintReportProps) {
       <div className="flex items-start justify-between border-b-2 border-slate-900 pb-3 mb-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            Delivery Tub / Drum Tracking System
+            FORMAT การส่งงานเข้า LG | LINE DRYER – PART TUB DRUM
           </p>
           <h1 className="text-xl font-extrabold text-slate-900 mt-0.5">
             รายงานสรุปยอดส่งถังประจำวัน
@@ -39,35 +40,45 @@ export function PrintReport({ data }: PrintReportProps) {
       </div>
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-4 gap-3 mb-4 print-avoid-break">
-        <div className="rounded-lg border border-slate-300 p-2.5">
-          <p className="text-xs text-slate-500 font-semibold">Total Plan</p>
-          <p className="text-xl font-extrabold tabular-nums mt-0.5">
-            {summary.totalPlan.toLocaleString()} ชิ้น
+      <div className="grid grid-cols-5 gap-2.5 mb-4 print-avoid-break">
+        <div className="rounded-lg border border-slate-300 p-2">
+          <p className="text-[11px] text-slate-500 font-semibold">Total Plan</p>
+          <p className="text-lg font-extrabold tabular-nums mt-0.5">
+            {summary.totalPlan.toLocaleString()}
           </p>
         </div>
-        <div className="rounded-lg border border-slate-300 p-2.5">
-          <p className="text-xs text-slate-500 font-semibold">ยอดส่งจริงรวม</p>
-          <p className="text-xl font-extrabold tabular-nums text-blue-700 mt-0.5">
-            {summary.totalDelivered.toLocaleString()} ชิ้น
+        <div className="rounded-lg border border-slate-300 p-2">
+          <p className="text-[11px] text-slate-500 font-semibold">Stock LG</p>
+          <p className="text-lg font-extrabold tabular-nums text-violet-700 mt-0.5">
+            {summary.totalStockLg.toLocaleString()}
           </p>
         </div>
-        <div className="rounded-lg border border-slate-300 p-2.5">
-          <p className="text-xs text-slate-500 font-semibold">Gap คงเหลือ</p>
-          <p className="text-xl font-extrabold tabular-nums mt-0.5">
-            {summary.totalGap.toLocaleString()} ชิ้น
+        <div className="rounded-lg border border-slate-300 p-2">
+          <p className="text-[11px] text-slate-500 font-semibold">ส่งแล้วจำนวน</p>
+          <p className="text-lg font-extrabold tabular-nums text-blue-700 mt-0.5">
+            {summary.totalDelivered.toLocaleString()}
           </p>
         </div>
-        <div className="rounded-lg border border-slate-300 p-2.5">
-          <p className="text-xs text-slate-500 font-semibold">
-            เที่ยวส่ง / สถานะรถ (11 คัน)
+        <div className="rounded-lg border border-slate-300 p-2">
+          <p className="text-[11px] text-slate-500 font-semibold">Gap คงเหลือ</p>
+          <p
+            className={`text-lg font-extrabold tabular-nums mt-0.5 ${
+              summary.totalGap >= 0 ? "text-emerald-700" : "text-rose-700"
+            }`}
+          >
+            {formatSignedGap(summary.totalGap)}
           </p>
-          <p className="text-sm font-bold tabular-nums mt-1">
+        </div>
+        <div className="rounded-lg border border-slate-300 p-2">
+          <p className="text-[11px] text-slate-500 font-semibold">
+            เที่ยว / รถ (11 คัน)
+          </p>
+          <p className="text-xs font-bold tabular-nums mt-1">
             {summary.totalTrips} เที่ยว
           </p>
-          <p className="text-xs text-slate-600 tabular-nums">
-            ส่งจบ {summary.truckStatusCounts.completed} • ส่งอยู่{" "}
-            {summary.truckStatusCounts.in_progress} • รอส่ง{" "}
+          <p className="text-[10px] text-slate-600 tabular-nums">
+            จบ {summary.truckStatusCounts.completed} • อยู่{" "}
+            {summary.truckStatusCounts.in_progress} • รอ{" "}
             {summary.truckStatusCounts.waiting}
           </p>
         </div>
@@ -76,89 +87,122 @@ export function PrintReport({ data }: PrintReportProps) {
       {/* Part Summary Table */}
       <div className="mb-5 print-avoid-break">
         <h2 className="text-sm font-bold text-slate-900 mb-2">
-          1. สรุปแผนและยอดส่งจริงแยกตามรุ่นชิ้นงาน
+          1. สรุปยอดแยกตามรุ่น (Total Plan, Stock LG และ Gap)
         </h2>
         <table className="w-full border-collapse text-xs">
           <thead>
             <tr className="bg-slate-100">
-              <th className="border border-slate-300 px-2.5 py-1.5 text-left">
-                ประเภท / Part No.
+              <th className="border border-slate-300 px-2 py-1.5 text-left">
+                Part No.
               </th>
-              <th className="border border-slate-300 px-2.5 py-1.5 text-right">
+              <th className="border border-slate-300 px-2 py-1.5 text-center">
+                รุ่น
+              </th>
+              <th className="border border-slate-300 px-2 py-1.5 text-right">
                 Total Plan
               </th>
-              <th className="border border-slate-300 px-2.5 py-1.5 text-right">
-                ส่งจริงรวม
+              <th className="border border-slate-300 px-2 py-1.5 text-right">
+                Stock LG
               </th>
-              <th className="border border-slate-300 px-2.5 py-1.5 text-right">
-                Gap คงเหลือ
+              <th className="border border-slate-300 px-2 py-1.5 text-right">
+                ต้องส่งเพิ่ม
               </th>
-              <th className="border border-slate-300 px-2.5 py-1.5 text-right">
-                ความคืบหน้า
+              <th className="border border-slate-300 px-2 py-1.5 text-right">
+                ส่งแล้วจำนวน
               </th>
-              <th className="border border-slate-300 px-2.5 py-1.5 text-center">
+              <th className="border border-slate-300 px-2 py-1.5 text-right">
+                Gap
+              </th>
+              <th className="border border-slate-300 px-2 py-1.5 text-center">
                 สถานะ
               </th>
             </tr>
           </thead>
           <tbody className="tabular-nums">
             <tr>
-              <td className="border border-slate-300 px-2.5 py-1.5 font-semibold">
-                {PARTS.TD.fullLabel}
+              <td className="border border-slate-300 px-2 py-1.5 font-mono font-semibold">
+                {PARTS.TD.code}
               </td>
-              <td className="border border-slate-300 px-2.5 py-1.5 text-right">
+              <td className="border border-slate-300 px-2 py-1.5 text-center font-bold">
+                {PARTS.TD.label}
+              </td>
+              <td className="border border-slate-300 px-2 py-1.5 text-right">
                 {summary.tdPlan.toLocaleString()}
               </td>
-              <td className="border border-slate-300 px-2.5 py-1.5 text-right font-bold">
+              <td className="border border-slate-300 px-2 py-1.5 text-right font-semibold text-violet-700">
+                {summary.tdStockLg.toLocaleString()}
+              </td>
+              <td className="border border-slate-300 px-2 py-1.5 text-right">
+                {summary.tdNetToDeliver.toLocaleString()}
+              </td>
+              <td className="border border-slate-300 px-2 py-1.5 text-right font-bold">
                 {summary.tdDelivered.toLocaleString()}
               </td>
-              <td className="border border-slate-300 px-2.5 py-1.5 text-right font-bold">
-                {summary.tdGap.toLocaleString()}
+              <td
+                className={`border border-slate-300 px-2 py-1.5 text-right font-bold ${
+                  summary.tdGap >= 0 ? "text-emerald-700" : "text-rose-700"
+                }`}
+              >
+                {formatSignedGap(summary.tdGap)}
               </td>
-              <td className="border border-slate-300 px-2.5 py-1.5 text-right">
-                {summary.tdProgressPct}%
-              </td>
-              <td className="border border-slate-300 px-2.5 py-1.5 text-center">
+              <td className="border border-slate-300 px-2 py-1.5 text-center">
                 {STATUS_META[summary.tdStatus].label}
               </td>
             </tr>
             <tr>
-              <td className="border border-slate-300 px-2.5 py-1.5 font-semibold">
-                {PARTS.TB.fullLabel}
+              <td className="border border-slate-300 px-2 py-1.5 font-mono font-semibold">
+                {PARTS.TB.code}
               </td>
-              <td className="border border-slate-300 px-2.5 py-1.5 text-right">
+              <td className="border border-slate-300 px-2 py-1.5 text-center font-bold">
+                {PARTS.TB.label}
+              </td>
+              <td className="border border-slate-300 px-2 py-1.5 text-right">
                 {summary.tbPlan.toLocaleString()}
               </td>
-              <td className="border border-slate-300 px-2.5 py-1.5 text-right font-bold">
+              <td className="border border-slate-300 px-2 py-1.5 text-right font-semibold text-violet-700">
+                {summary.tbStockLg.toLocaleString()}
+              </td>
+              <td className="border border-slate-300 px-2 py-1.5 text-right">
+                {summary.tbNetToDeliver.toLocaleString()}
+              </td>
+              <td className="border border-slate-300 px-2 py-1.5 text-right font-bold">
                 {summary.tbDelivered.toLocaleString()}
               </td>
-              <td className="border border-slate-300 px-2.5 py-1.5 text-right font-bold">
-                {summary.tbGap.toLocaleString()}
+              <td
+                className={`border border-slate-300 px-2 py-1.5 text-right font-bold ${
+                  summary.tbGap >= 0 ? "text-emerald-700" : "text-rose-700"
+                }`}
+              >
+                {formatSignedGap(summary.tbGap)}
               </td>
-              <td className="border border-slate-300 px-2.5 py-1.5 text-right">
-                {summary.tbProgressPct}%
-              </td>
-              <td className="border border-slate-300 px-2.5 py-1.5 text-center">
+              <td className="border border-slate-300 px-2 py-1.5 text-center">
                 {STATUS_META[summary.tbStatus].label}
               </td>
             </tr>
             <tr className="bg-slate-50 font-bold">
-              <td className="border border-slate-300 px-2.5 py-1.5">
+              <td className="border border-slate-300 px-2 py-1.5" colSpan={2}>
                 รวมทั้งหมด (TD + TB)
               </td>
-              <td className="border border-slate-300 px-2.5 py-1.5 text-right">
+              <td className="border border-slate-300 px-2 py-1.5 text-right">
                 {summary.totalPlan.toLocaleString()}
               </td>
-              <td className="border border-slate-300 px-2.5 py-1.5 text-right">
+              <td className="border border-slate-300 px-2 py-1.5 text-right text-violet-700">
+                {summary.totalStockLg.toLocaleString()}
+              </td>
+              <td className="border border-slate-300 px-2 py-1.5 text-right">
+                {summary.totalNetToDeliver.toLocaleString()}
+              </td>
+              <td className="border border-slate-300 px-2 py-1.5 text-right">
                 {summary.totalDelivered.toLocaleString()}
               </td>
-              <td className="border border-slate-300 px-2.5 py-1.5 text-right">
-                {summary.totalGap.toLocaleString()}
+              <td
+                className={`border border-slate-300 px-2 py-1.5 text-right ${
+                  summary.totalGap >= 0 ? "text-emerald-700" : "text-rose-700"
+                }`}
+              >
+                {formatSignedGap(summary.totalGap)}
               </td>
-              <td className="border border-slate-300 px-2.5 py-1.5 text-right">
-                {summary.totalProgressPct}%
-              </td>
-              <td className="border border-slate-300 px-2.5 py-1.5 text-center">
+              <td className="border border-slate-300 px-2 py-1.5 text-center">
                 {STATUS_META[summary.overallStatus].label}
               </td>
             </tr>
@@ -169,37 +213,40 @@ export function PrintReport({ data }: PrintReportProps) {
       {/* Trip Log */}
       <div className="mb-5">
         <h2 className="text-sm font-bold text-slate-900 mb-2">
-          2. รายละเอียดการส่งรายเที่ยว ({trips.length} เที่ยว)
+          2. บันทึกรอบรถส่งงาน ({trips.length} เที่ยว • ไม่เกิน {TRUCK_CAPACITY} ชิ้น/เที่ยว)
         </h2>
         <table className="w-full border-collapse text-xs">
           <thead>
             <tr className="bg-slate-100">
-              <th className="border border-slate-300 px-2 py-1.5 text-center">
-                เที่ยวที่
+              <th className="border border-slate-300 px-1.5 py-1.5 text-center">
+                เที่ยว
               </th>
-              <th className="border border-slate-300 px-2 py-1.5 text-left">
-                ทะเบียนรถ
+              <th className="border border-slate-300 px-1.5 py-1.5 text-left">
+                ทะเบียนรถ / ผู้ขับ
               </th>
-              <th className="border border-slate-300 px-2 py-1.5 text-left">
-                พนักงานขับรถ
-              </th>
-              <th className="border border-slate-300 px-2 py-1.5 text-right">
+              <th className="border border-slate-300 px-1.5 py-1.5 text-right">
                 TD
               </th>
-              <th className="border border-slate-300 px-2 py-1.5 text-right">
+              <th className="border border-slate-300 px-1.5 py-1.5 text-right">
                 TB
               </th>
-              <th className="border border-slate-300 px-2 py-1.5 text-right">
-                รวม / {TRUCK_CAPACITY}
+              <th className="border border-slate-300 px-1.5 py-1.5 text-right">
+                รวม
               </th>
-              <th className="border border-slate-300 px-2 py-1.5 text-center">
+              <th className="border border-slate-300 px-1.5 py-1.5 text-right">
+                Gap TD
+              </th>
+              <th className="border border-slate-300 px-1.5 py-1.5 text-right">
+                Gap TB
+              </th>
+              <th className="border border-slate-300 px-1.5 py-1.5 text-center">
+                เวลาออก
+              </th>
+              <th className="border border-slate-300 px-1.5 py-1.5 text-center">
                 สถานะ
               </th>
-              <th className="border border-slate-300 px-2 py-1.5 text-left">
+              <th className="border border-slate-300 px-1.5 py-1.5 text-left">
                 หมายเหตุ
-              </th>
-              <th className="border border-slate-300 px-2 py-1.5 text-center">
-                เวลา
               </th>
             </tr>
           </thead>
@@ -207,7 +254,7 @@ export function PrintReport({ data }: PrintReportProps) {
             {trips.length === 0 ? (
               <tr>
                 <td
-                  colSpan={9}
+                  colSpan={10}
                   className="border border-slate-300 px-2 py-3 text-center text-slate-500"
                 >
                   ยังไม่มีรายการบันทึกการส่งในวันนี้
@@ -216,32 +263,43 @@ export function PrintReport({ data }: PrintReportProps) {
             ) : (
               trips.map((trip) => (
                 <tr key={trip.id}>
-                  <td className="border border-slate-300 px-2 py-1 text-center font-bold">
+                  <td className="border border-slate-300 px-1.5 py-1 text-center font-bold">
                     {trip.tripNumber}
                   </td>
-                  <td className="border border-slate-300 px-2 py-1 font-semibold">
-                    {trip.licensePlate}
+                  <td className="border border-slate-300 px-1.5 py-1 font-semibold">
+                    {trip.driverName} {trip.licensePlate}
                   </td>
-                  <td className="border border-slate-300 px-2 py-1">
-                    {trip.driverName}
+                  <td className="border border-slate-300 px-1.5 py-1 text-right">
+                    {trip.tdQty || ""}
                   </td>
-                  <td className="border border-slate-300 px-2 py-1 text-right">
-                    {trip.tdQty}
+                  <td className="border border-slate-300 px-1.5 py-1 text-right">
+                    {trip.tbQty || ""}
                   </td>
-                  <td className="border border-slate-300 px-2 py-1 text-right">
-                    {trip.tbQty}
+                  <td className="border border-slate-300 px-1.5 py-1 text-right font-semibold">
+                    {trip.totalQty}
                   </td>
-                  <td className="border border-slate-300 px-2 py-1 text-right font-semibold">
-                    {trip.totalQty} / {TRUCK_CAPACITY}
+                  <td
+                    className={`border border-slate-300 px-1.5 py-1 text-right font-bold ${
+                      trip.runningGapTd >= 0 ? "text-emerald-700" : "text-rose-700"
+                    }`}
+                  >
+                    {formatSignedGap(trip.runningGapTd)}
                   </td>
-                  <td className="border border-slate-300 px-2 py-1 text-center">
+                  <td
+                    className={`border border-slate-300 px-1.5 py-1 text-right font-bold ${
+                      trip.runningGapTb >= 0 ? "text-emerald-700" : "text-rose-700"
+                    }`}
+                  >
+                    {formatSignedGap(trip.runningGapTb)}
+                  </td>
+                  <td className="border border-slate-300 px-1.5 py-1 text-center">
+                    {trip.departureTime || formatBangkokTime(trip.createdAt).slice(0, 5)}
+                  </td>
+                  <td className="border border-slate-300 px-1.5 py-1 text-center">
                     {STATUS_META[trip.status].label}
                   </td>
-                  <td className="border border-slate-300 px-2 py-1">
+                  <td className="border border-slate-300 px-1.5 py-1">
                     {trip.note || "-"}
-                  </td>
-                  <td className="border border-slate-300 px-2 py-1 text-center">
-                    {formatBangkokTime(trip.createdAt)}
                   </td>
                 </tr>
               ))

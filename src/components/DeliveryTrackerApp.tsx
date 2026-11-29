@@ -12,6 +12,7 @@ import {
   FileSpreadsheet,
   Image as ImageIcon,
   Layers,
+  Package,
   Plus,
   Printer,
   RefreshCw,
@@ -21,6 +22,7 @@ import {
 } from "lucide-react";
 import {
   formatBangkokTime,
+  formatSignedGap,
   formatThaiDate,
   getTodayBangkokIso,
   nextTripStatus,
@@ -52,6 +54,12 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
   );
   const [tbPlanInput, setTbPlanInput] = useState<string>(
     String(initialData.plan.tbPlan),
+  );
+  const [tdStockInput, setTdStockInput] = useState<string>(
+    String(initialData.plan.tdStockLg),
+  );
+  const [tbStockInput, setTbStockInput] = useState<string>(
+    String(initialData.plan.tbStockLg),
   );
   const [planDirty, setPlanDirty] = useState<boolean>(false);
 
@@ -91,6 +99,8 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
       if (forceSyncPlanInputs || !planDirty) {
         setTdPlanInput(String(next.plan.tdPlan));
         setTbPlanInput(String(next.plan.tbPlan));
+        setTdStockInput(String(next.plan.tdStockLg));
+        setTbStockInput(String(next.plan.tbStockLg));
         setPlanDirty(false);
       }
     },
@@ -156,13 +166,20 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
     e.preventDefault();
     const tdPlan = tdPlanInput.trim() === "" ? 0 : Number.parseInt(tdPlanInput, 10);
     const tbPlan = tbPlanInput.trim() === "" ? 0 : Number.parseInt(tbPlanInput, 10);
+    const tdStockLg =
+      tdStockInput.trim() === "" ? 0 : Number.parseInt(tdStockInput, 10);
+    const tbStockLg =
+      tbStockInput.trim() === "" ? 0 : Number.parseInt(tbStockInput, 10);
+
     if (
-      Number.isNaN(tdPlan) ||
-      Number.isNaN(tbPlan) ||
-      tdPlan < 0 ||
-      tbPlan < 0
+      [tdPlan, tbPlan, tdStockLg, tbStockLg].some(
+        (v) => Number.isNaN(v) || v < 0,
+      )
     ) {
-      showToast("error", "กรุณากรอกแผน TD และ TB เป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป");
+      showToast(
+        "error",
+        "กรุณากรอก Plan และ Stock LG เป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป",
+      );
       return;
     }
 
@@ -171,12 +188,18 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
       const res = await fetch("/api/plan", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ date: selectedDate, tdPlan, tbPlan }),
+        body: JSON.stringify({
+          date: selectedDate,
+          tdPlan,
+          tbPlan,
+          tdStockLg,
+          tbStockLg,
+        }),
       });
       const payload = await res.json();
       if (!res.ok) throw new Error(payload.error || "บันทึกแผนไม่สำเร็จ");
       applyServerData(payload as DailyDataResponse, true);
-      showToast("success", "บันทึกแผนการผลิตประจำวันเรียบร้อยแล้ว");
+      showToast("success", "บันทึก Plan และ Stock LG ประจำวันเรียบร้อยแล้ว");
     } catch (err) {
       showToast(
         "error",
@@ -191,6 +214,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
     truckId: number;
     tdQty: number;
     tbQty: number;
+    departureTime: string;
     status: DeliveryStatus;
     note: string;
   }): Promise<boolean> => {
@@ -252,6 +276,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
       truckId: number;
       tdQty: number;
       tbQty: number;
+      departureTime: string;
       status: DeliveryStatus;
       note: string;
     },
@@ -324,10 +349,11 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
   const nextTripNumber =
     trips.length > 0 ? Math.max(...trips.map((t) => t.tripNumber)) + 1 : 1;
 
-  const formatGapDisplay = (gap: number) => {
-    if (gap < 0) return `+${Math.abs(gap).toLocaleString()} (เกินแผน)`;
-    return gap.toLocaleString();
-  };
+  const remainingToDeliverNow = Math.max(0, -summary.totalGap);
+  const remainingTripsNeeded =
+    remainingToDeliverNow > 0
+      ? Math.ceil(remainingToDeliverNow / TRUCK_CAPACITY)
+      : 0;
 
   return (
     <>
@@ -344,12 +370,12 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <h1 className="text-base sm:text-lg font-extrabold tracking-tight truncate">
-                        ระบบติดตามยอดส่งถัง
+                        ระบบติดตามยอดส่งถังเข้า LG
                       </h1>
                       <StatusBadge status={summary.overallStatus} size="sm" />
                     </div>
                     <p className="text-[11px] sm:text-xs text-slate-400 truncate">
-                      Delivery Tub / Drum Tracking System • ความจุ 72 ชิ้น/เที่ยว
+                      LINE DRYER — PART TUB DRUM • ความจุ 72 ชิ้น/เที่ยว
                     </p>
                   </div>
                 </div>
@@ -411,7 +437,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
 
         {/* Toast Banner */}
         {toast && (
-          <div className="fixed bottom-4 right-4 z-50 max-w-md animate-in fade-in">
+          <div className="fixed bottom-4 right-4 z-50 max-w-md">
             <div
               className={`flex items-center gap-2 rounded-xl border px-4 py-3 text-sm font-semibold shadow-lg ${
                 toast.type === "success"
@@ -509,94 +535,106 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
             </div>
           </section>
 
-          {/* Daily Summary Dashboard KPIs */}
+          {/* Daily Summary Dashboard KPIs (5 Cards incl. Stock LG) */}
           <section
             aria-label="สรุปยอดประจำวัน"
-            className={`grid grid-cols-2 gap-3 lg:grid-cols-4 transition-opacity ${loadingDate ? "opacity-60" : "opacity-100"}`}
+            className={`grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 transition-opacity ${loadingDate ? "opacity-60" : "opacity-100"}`}
           >
             {/* Total Plan */}
             <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-bold text-slate-500">
-                  Total Plan (แผนรวม)
-                </p>
+                <p className="text-xs font-bold text-slate-500">Total Plan</p>
                 <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">
                   TD + TB
                 </span>
               </div>
               <p className="mt-2 text-2xl sm:text-3xl font-extrabold tabular-nums text-slate-900">
                 {summary.totalPlan.toLocaleString()}
-                <span className="ml-1.5 text-xs font-semibold text-slate-500">
+                <span className="ml-1 text-xs font-semibold text-slate-500">
                   ชิ้น
                 </span>
               </p>
-              <p className="mt-1.5 text-xs text-slate-500 tabular-nums">
+              <p className="mt-1.5 text-[11px] text-slate-500 tabular-nums">
                 TD {summary.tdPlan.toLocaleString()} • TB{" "}
                 {summary.tbPlan.toLocaleString()}
+              </p>
+            </div>
+
+            {/* Stock LG (leftover from yesterday) */}
+            <div className="rounded-2xl border border-violet-200 bg-gradient-to-br from-violet-50/80 to-white p-4 shadow-xs">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-bold text-violet-700">Stock LG</p>
+                <Package className="h-3.5 w-3.5 text-violet-500" />
+              </div>
+              <p className="mt-2 text-2xl sm:text-3xl font-extrabold tabular-nums text-violet-700">
+                {summary.totalStockLg.toLocaleString()}
+                <span className="ml-1 text-xs font-semibold text-violet-500">
+                  ชิ้น
+                </span>
+              </p>
+              <p className="mt-1.5 text-[11px] text-slate-600 tabular-nums">
+                TD {summary.tdStockLg.toLocaleString()} • TB{" "}
+                {summary.tbStockLg.toLocaleString()}
               </p>
             </div>
 
             {/* Total Delivery */}
             <div className="rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50/80 to-white p-4 shadow-xs">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-bold text-blue-700">
-                  Total Delivery (ส่งจริงรวม)
-                </p>
+                <p className="text-xs font-bold text-blue-700">ส่งแล้วจำนวน</p>
                 <span className="rounded-md bg-blue-100 px-1.5 py-0.5 text-[10px] font-bold text-blue-700 tabular-nums">
-                  {summary.totalProgressPct}%
+                  รวมสต็อก {summary.totalProgressPct}%
                 </span>
               </div>
               <p className="mt-2 text-2xl sm:text-3xl font-extrabold tabular-nums text-blue-700">
                 {summary.totalDelivered.toLocaleString()}
-                <span className="ml-1.5 text-xs font-semibold text-blue-500">
+                <span className="ml-1 text-xs font-semibold text-blue-500">
                   ชิ้น
                 </span>
               </p>
-              <p className="mt-1.5 text-xs text-slate-600 tabular-nums">
+              <p className="mt-1.5 text-[11px] text-slate-600 tabular-nums">
                 TD {summary.tdDelivered.toLocaleString()} • TB{" "}
                 {summary.tbDelivered.toLocaleString()}
               </p>
             </div>
 
-            {/* Remaining Gap */}
+            {/* Signed Gap (Excel-style: Stock LG + Delivered - Plan) */}
             <div
               className={`rounded-2xl border p-4 shadow-xs ${
-                summary.totalGap <= 0 && summary.totalPlan > 0
+                summary.totalGap >= 0 && summary.totalPlan > 0
                   ? "border-emerald-200 bg-gradient-to-br from-emerald-50/80 to-white"
-                  : "border-amber-200 bg-gradient-to-br from-amber-50/70 to-white"
+                  : "border-rose-200 bg-gradient-to-br from-rose-50/70 to-white"
               }`}
             >
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-bold text-slate-600">
-                  Remaining Gap (คงเหลือ)
-                </p>
+              <div className="flex items-center justify-between gap-1">
+                <p className="text-xs font-bold text-slate-600">Gap คงเหลือ</p>
                 <StatusBadge status={summary.overallStatus} size="sm" />
               </div>
               <p
                 className={`mt-2 text-2xl sm:text-3xl font-extrabold tabular-nums ${
-                  summary.totalGap <= 0 && summary.totalPlan > 0
+                  summary.totalGap >= 0 && summary.totalPlan > 0
                     ? "text-emerald-700"
-                    : "text-amber-700"
+                    : summary.totalGap < 0
+                      ? "text-rose-700"
+                      : "text-slate-900"
                 }`}
               >
-                {summary.totalGap < 0
-                  ? `+${Math.abs(summary.totalGap).toLocaleString()}`
-                  : summary.totalGap.toLocaleString()}
-                <span className="ml-1.5 text-xs font-semibold text-slate-500">
-                  {summary.totalGap < 0 ? "เกินแผน" : "ชิ้น"}
+                {formatSignedGap(summary.totalGap)}
+                <span className="ml-1 text-xs font-semibold text-slate-500">
+                  ชิ้น
                 </span>
               </p>
-              <p className="mt-1.5 text-xs text-slate-600 tabular-nums">
-                TD Gap {formatGapDisplay(summary.tdGap)} • TB Gap{" "}
-                {formatGapDisplay(summary.tbGap)}
+              <p className="mt-1.5 text-[11px] text-slate-600 tabular-nums">
+                TD {formatSignedGap(summary.tdGap)} • TB{" "}
+                {formatSignedGap(summary.tbGap)}
               </p>
             </div>
 
             {/* Trips & Fleet Status */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+            <div className="col-span-2 sm:col-span-1 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
               <div className="flex items-center justify-between">
                 <p className="text-xs font-bold text-slate-500">
-                  เที่ยวส่ง / สถานะรถ {summary.truckStatusCounts.total} คัน
+                  เที่ยว / รถ {summary.truckStatusCounts.total} คัน
                 </p>
                 <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-700 tabular-nums">
                   {summary.totalTrips} เที่ยว
@@ -631,37 +669,39 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
             </div>
           </section>
 
-          {/* Daily Plan Editor & Per-Part Gap Breakdown */}
+          {/* Daily Plan + Stock LG Editor & Per-Part Gap Breakdown */}
           <section className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 bg-slate-50/80 px-4 py-3 sm:px-5">
               <div>
                 <h2 className="text-sm font-bold text-slate-900">
-                  แผนการผลิตประจำวัน (Total Plan) และการคำนวณ Gap อัตโนมัติ
+                  สรุปยอดแยกตามรุ่น (กรอก Total Plan และ Stock LG จากเมื่อวาน)
                 </h2>
                 <p className="text-xs text-slate-500">
-                  แก้ไขยอดแผน TD / TB ได้ตลอดเวลา ระบบคำนวณ Gap และสถานะสีให้อัตโนมัติทันที
+                  สูตรคำนวณ: <span className="font-semibold text-slate-700">Gap = Stock LG + ส่งแล้วจำนวน − Total Plan</span> (ติดลบ = ยังต้องส่งเพิ่ม, ≥ 0 = ครบ/เกินแผน)
                 </p>
               </div>
               {planDirty && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
-                  มีการแก้ไขแผน — กดปุ่มบันทึกเพื่อยืนยัน
+                  มีการแก้ไข Plan / Stock LG — กดปุ่มบันทึกเพื่อยืนยัน
                 </span>
               )}
             </div>
 
             <form onSubmit={handleSavePlan} className="p-4 sm:p-5">
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[640px] border-collapse text-sm">
+                <table className="w-full min-w-[780px] border-collapse text-sm">
                   <thead>
                     <tr className="border-b border-slate-200 text-xs font-bold text-slate-500">
-                      <th className="pb-2.5 text-left">รุ่นชิ้นงาน / Part No.</th>
-                      <th className="pb-2.5 text-right w-40">
-                        Total Plan (ชิ้น)
+                      <th className="pb-2.5 text-left">Part No. / รุ่น</th>
+                      <th className="pb-2.5 text-right w-32">Total Plan</th>
+                      <th className="pb-2.5 text-right w-32 text-violet-700">
+                        Stock LG
                       </th>
-                      <th className="pb-2.5 text-right">ยอดส่งจริง (ชิ้น)</th>
-                      <th className="pb-2.5 text-right">Gap คงเหลือ (ชิ้น)</th>
-                      <th className="pb-2.5 text-left pl-6 w-44">ความคืบหน้า</th>
-                      <th className="pb-2.5 text-center w-28">สถานะ</th>
+                      <th className="pb-2.5 text-right">ต้องส่งเพิ่ม</th>
+                      <th className="pb-2.5 text-right">ส่งแล้วจำนวน</th>
+                      <th className="pb-2.5 text-right">Gap</th>
+                      <th className="pb-2.5 text-left pl-5 w-40">ความคืบหน้า</th>
+                      <th className="pb-2.5 text-center w-24">สถานะ</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 tabular-nums">
@@ -685,7 +725,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                       <td className="py-3 text-right">
                         <input
                           id="td-plan-input"
-                          aria-label="แผน TD AJQ75298110"
+                          aria-label="Total Plan TD AJQ75298110"
                           type="number"
                           min={0}
                           max={100000}
@@ -696,24 +736,46 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                             setTdPlanInput(e.target.value);
                             setPlanDirty(true);
                           }}
-                          className="w-32 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-right text-base font-bold text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                          className="w-28 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-right text-base font-bold text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                         />
+                      </td>
+                      <td className="py-3 text-right">
+                        <input
+                          id="td-stock-input"
+                          aria-label="Stock LG TD AJQ75298110"
+                          type="number"
+                          min={0}
+                          max={100000}
+                          step={1}
+                          inputMode="numeric"
+                          value={tdStockInput}
+                          onChange={(e) => {
+                            setTdStockInput(e.target.value);
+                            setPlanDirty(true);
+                          }}
+                          className="w-28 rounded-lg border border-violet-300 bg-violet-50/50 px-2.5 py-1.5 text-right text-base font-bold text-violet-900 focus:border-violet-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-violet-500/20"
+                        />
+                      </td>
+                      <td className="py-3 text-right font-bold text-slate-700">
+                        {summary.tdNetToDeliver.toLocaleString()}
                       </td>
                       <td className="py-3 text-right text-base font-extrabold text-blue-700">
                         {summary.tdDelivered.toLocaleString()}
                       </td>
-                      <td
-                        className={`py-3 text-right text-base font-extrabold ${
-                          summary.tdGap <= 0 && summary.tdPlan > 0
-                            ? "text-emerald-700"
-                            : summary.tdGap > 0
-                              ? "text-amber-700"
-                              : "text-slate-700"
-                        }`}
-                      >
-                        {formatGapDisplay(summary.tdGap)}
+                      <td className="py-3 text-right">
+                        <span
+                          className={`inline-block rounded-lg px-2.5 py-1 text-base font-extrabold ${
+                            summary.tdGap >= 0 && summary.tdPlan > 0
+                              ? "bg-emerald-50 text-emerald-700"
+                              : summary.tdGap < 0
+                                ? "bg-rose-50 text-rose-700"
+                                : "text-slate-700"
+                          }`}
+                        >
+                          {formatSignedGap(summary.tdGap)}
+                        </span>
                       </td>
-                      <td className="py-3 pl-6">
+                      <td className="py-3 pl-5">
                         <div className="flex items-center gap-2">
                           <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-200">
                             <div
@@ -729,7 +791,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                               }}
                             />
                           </div>
-                          <span className="w-12 text-right text-xs font-bold text-slate-600">
+                          <span className="w-11 text-right text-xs font-bold text-slate-600">
                             {summary.tdProgressPct}%
                           </span>
                         </div>
@@ -759,7 +821,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                       <td className="py-3 text-right">
                         <input
                           id="tb-plan-input"
-                          aria-label="แผน TB AJQ75298114"
+                          aria-label="Total Plan TB AJQ75298114"
                           type="number"
                           min={0}
                           max={100000}
@@ -770,24 +832,46 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                             setTbPlanInput(e.target.value);
                             setPlanDirty(true);
                           }}
-                          className="w-32 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-right text-base font-bold text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                          className="w-28 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-right text-base font-bold text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                         />
+                      </td>
+                      <td className="py-3 text-right">
+                        <input
+                          id="tb-stock-input"
+                          aria-label="Stock LG TB AJQ75298114"
+                          type="number"
+                          min={0}
+                          max={100000}
+                          step={1}
+                          inputMode="numeric"
+                          value={tbStockInput}
+                          onChange={(e) => {
+                            setTbStockInput(e.target.value);
+                            setPlanDirty(true);
+                          }}
+                          className="w-28 rounded-lg border border-violet-300 bg-violet-50/50 px-2.5 py-1.5 text-right text-base font-bold text-violet-900 focus:border-violet-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-violet-500/20"
+                        />
+                      </td>
+                      <td className="py-3 text-right font-bold text-slate-700">
+                        {summary.tbNetToDeliver.toLocaleString()}
                       </td>
                       <td className="py-3 text-right text-base font-extrabold text-blue-700">
                         {summary.tbDelivered.toLocaleString()}
                       </td>
-                      <td
-                        className={`py-3 text-right text-base font-extrabold ${
-                          summary.tbGap <= 0 && summary.tbPlan > 0
-                            ? "text-emerald-700"
-                            : summary.tbGap > 0
-                              ? "text-amber-700"
-                              : "text-slate-700"
-                        }`}
-                      >
-                        {formatGapDisplay(summary.tbGap)}
+                      <td className="py-3 text-right">
+                        <span
+                          className={`inline-block rounded-lg px-2.5 py-1 text-base font-extrabold ${
+                            summary.tbGap >= 0 && summary.tbPlan > 0
+                              ? "bg-emerald-50 text-emerald-700"
+                              : summary.tbGap < 0
+                                ? "bg-rose-50 text-rose-700"
+                                : "text-slate-700"
+                          }`}
+                        >
+                          {formatSignedGap(summary.tbGap)}
+                        </span>
                       </td>
-                      <td className="py-3 pl-6">
+                      <td className="py-3 pl-5">
                         <div className="flex items-center gap-2">
                           <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-200">
                             <div
@@ -803,7 +887,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                               }}
                             />
                           </div>
-                          <span className="w-12 text-right text-xs font-bold text-slate-600">
+                          <span className="w-11 text-right text-xs font-bold text-slate-600">
                             {summary.tbProgressPct}%
                           </span>
                         </div>
@@ -818,24 +902,32 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                       <td className="py-3 pr-3 pl-2 rounded-bl-lg">
                         รวมทั้งหมด (TD + TB)
                       </td>
-                      <td className="py-3 text-right text-base font-extrabold text-slate-900 pr-3">
+                      <td className="py-3 text-right text-base font-extrabold text-slate-900 pr-2.5">
                         {summary.totalPlan.toLocaleString()}
+                      </td>
+                      <td className="py-3 text-right text-base font-extrabold text-violet-700 pr-2.5">
+                        {summary.totalStockLg.toLocaleString()}
+                      </td>
+                      <td className="py-3 text-right text-base font-extrabold text-slate-800">
+                        {summary.totalNetToDeliver.toLocaleString()}
                       </td>
                       <td className="py-3 text-right text-base font-extrabold text-blue-700">
                         {summary.totalDelivered.toLocaleString()}
                       </td>
-                      <td
-                        className={`py-3 text-right text-base font-extrabold ${
-                          summary.totalGap <= 0 && summary.totalPlan > 0
-                            ? "text-emerald-700"
-                            : summary.totalGap > 0
-                              ? "text-amber-700"
-                              : "text-slate-900"
-                        }`}
-                      >
-                        {formatGapDisplay(summary.totalGap)}
+                      <td className="py-3 text-right">
+                        <span
+                          className={`inline-block rounded-lg px-2.5 py-1 text-base font-extrabold ${
+                            summary.totalGap >= 0 && summary.totalPlan > 0
+                              ? "bg-emerald-100 text-emerald-800"
+                              : summary.totalGap < 0
+                                ? "bg-rose-100 text-rose-800"
+                                : "text-slate-900"
+                          }`}
+                        >
+                          {formatSignedGap(summary.totalGap)}
+                        </span>
                       </td>
-                      <td className="py-3 pl-6">
+                      <td className="py-3 pl-5">
                         <div className="flex items-center gap-2">
                           <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-200">
                             <div
@@ -851,7 +943,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                               }}
                             />
                           </div>
-                          <span className="w-12 text-right text-xs font-bold text-slate-700">
+                          <span className="w-11 text-right text-xs font-bold text-slate-700">
                             {summary.totalProgressPct}%
                           </span>
                         </div>
@@ -865,15 +957,22 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
               </div>
 
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
-                <p className="text-xs text-slate-500">
-                  คำนวณประมาณการจำนวนเที่ยวขั้นต่ำ:{" "}
-                  <span className="font-bold text-slate-700 tabular-nums">
-                    {summary.totalPlan > 0
-                      ? Math.ceil(summary.totalPlan / TRUCK_CAPACITY)
+                <p className="text-xs text-slate-600 tabular-nums">
+                  ต้องส่งเพิ่มสุทธิหลังหัก Stock LG:{" "}
+                  <span className="font-bold text-slate-900">
+                    {summary.totalNetToDeliver.toLocaleString()} ชิ้น
+                  </span>{" "}
+                  (ประมาณ{" "}
+                  <span className="font-bold text-slate-900">
+                    {summary.totalNetToDeliver > 0
+                      ? Math.ceil(summary.totalNetToDeliver / TRUCK_CAPACITY)
                       : 0}{" "}
                     เที่ยว
-                  </span>{" "}
-                  (ที่ 72 ชิ้น/เที่ยว)
+                  </span>
+                  ) • คงเหลือต้องวิ่งอีก{" "}
+                  <span className="font-bold text-blue-700">
+                    {remainingTripsNeeded} เที่ยว
+                  </span>
                 </p>
                 <button
                   type="submit"
@@ -882,7 +981,9 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                 >
                   <Save className="h-4 w-4" />
                   <span>
-                    {savingPlan ? "กำลังบันทึกแผน..." : "บันทึกแผนประจำวัน"}
+                    {savingPlan
+                      ? "กำลังบันทึก..."
+                      : "บันทึก Plan และ Stock LG"}
                   </span>
                 </button>
               </div>
@@ -903,15 +1004,15 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
               />
             </div>
 
-            {/* Delivery Trips Log */}
+            {/* Delivery Trips Log with Running Gap TD / Gap TB */}
             <section className="lg:col-span-7 rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/80 px-4 py-3 sm:px-5">
                 <div>
                   <h2 className="text-sm font-bold text-slate-900">
-                    รายการบันทึกยอดส่งรายเที่ยว ({trips.length} เที่ยว)
+                    รายการบันทึกรอบรถส่งงาน ({trips.length} เที่ยว)
                   </h2>
                   <p className="text-xs text-slate-500">
-                    คลิกที่ป้ายสถานะของแต่ละเที่ยวเพื่อสลับสถานะ (รอส่ง → ส่งอยู่ → ส่งจบ) ได้ทันที
+                    แสดง Gap TD / Gap TB สะสมหลังแต่ละเที่ยว • คลิกป้ายสถานะเพื่อสลับสถานะได้ทันที
                   </p>
                 </div>
                 <div className="flex items-center gap-1.5 text-[11px] font-bold tabular-nums">
@@ -947,64 +1048,92 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                     <table className="w-full border-collapse text-sm">
                       <thead>
                         <tr className="border-b border-slate-200 bg-slate-50/50 text-xs font-bold text-slate-500">
-                          <th className="px-3 py-2.5 text-center w-16">
-                            เที่ยวที่
+                          <th className="px-2.5 py-2.5 text-center w-12">
+                            เที่ยว
                           </th>
-                          <th className="px-3 py-2.5 text-left">รถขนส่ง</th>
-                          <th className="px-2.5 py-2.5 text-right">TD</th>
-                          <th className="px-2.5 py-2.5 text-right">TB</th>
-                          <th className="px-2.5 py-2.5 text-right">รวม / 72</th>
-                          <th className="px-3 py-2.5 text-center">สถานะ</th>
-                          <th className="px-3 py-2.5 text-right w-24">จัดการ</th>
+                          <th className="px-2.5 py-2.5 text-left">
+                            ทะเบียนรถ / ผู้ขับ
+                          </th>
+                          <th className="px-2 py-2.5 text-right">TD</th>
+                          <th className="px-2 py-2.5 text-right">TB</th>
+                          <th className="px-2 py-2.5 text-right">รวม</th>
+                          <th className="px-2 py-2.5 text-right">Gap TD</th>
+                          <th className="px-2 py-2.5 text-right">Gap TB</th>
+                          <th className="px-2 py-2.5 text-center">สถานะ</th>
+                          <th className="px-2 py-2.5 text-right w-20">จัดการ</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 tabular-nums">
                         {trips.map((trip) => {
                           const isBusy = busyTripId === trip.id;
+                          const displayTime =
+                            trip.departureTime ||
+                            formatBangkokTime(trip.createdAt).slice(0, 5);
                           return (
                             <tr
                               key={trip.id}
                               className="hover:bg-slate-50/80 transition-colors"
                             >
-                              <td className="px-3 py-3 text-center">
-                                <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-lg bg-slate-100 px-2 text-xs font-extrabold text-slate-800">
+                              <td className="px-2.5 py-3 text-center">
+                                <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-lg bg-slate-100 px-1.5 text-xs font-extrabold text-slate-800">
                                   {trip.tripNumber}
                                 </span>
                               </td>
-                              <td className="px-3 py-3">
-                                <div className="font-bold text-slate-900">
-                                  {trip.licensePlate}
-                                </div>
-                                <div className="text-xs text-slate-600">
-                                  {trip.driverName}
-                                  <span className="mx-1.5 text-slate-300">•</span>
-                                  <span className="text-slate-400">
-                                    {formatBangkokTime(trip.createdAt)}
+                              <td className="px-2.5 py-3">
+                                <div className="font-bold text-slate-900 text-xs sm:text-sm">
+                                  {trip.driverName}{" "}
+                                  <span className="font-semibold text-slate-600">
+                                    {trip.licensePlate}
                                   </span>
                                 </div>
-                                {trip.note && (
-                                  <div className="mt-0.5 text-[11px] text-slate-500">
-                                    หมายเหตุ: {trip.note}
-                                  </div>
-                                )}
-                              </td>
-                              <td className="px-2.5 py-3 text-right font-bold text-indigo-700">
-                                {trip.tdQty}
-                              </td>
-                              <td className="px-2.5 py-3 text-right font-bold text-cyan-700">
-                                {trip.tbQty}
-                              </td>
-                              <td className="px-2.5 py-3 text-right">
-                                <div className="font-extrabold text-slate-900">
-                                  {trip.totalQty} / {TRUCK_CAPACITY}
+                                <div className="text-[11px] text-slate-400">
+                                  ออก {displayTime} น.
+                                  {trip.note ? (
+                                    <>
+                                      <span className="mx-1 text-slate-300">•</span>
+                                      <span className="text-slate-600">
+                                        {trip.note}
+                                      </span>
+                                    </>
+                                  ) : null}
                                 </div>
-                                <div className="text-[11px] text-slate-500">
+                              </td>
+                              <td className="px-2 py-3 text-right font-bold text-indigo-700">
+                                {trip.tdQty || <span className="text-slate-300">-</span>}
+                              </td>
+                              <td className="px-2 py-3 text-right font-bold text-cyan-700">
+                                {trip.tbQty || <span className="text-slate-300">-</span>}
+                              </td>
+                              <td className="px-2 py-3 text-right">
+                                <div className="font-extrabold text-slate-900">
+                                  {trip.totalQty}
+                                </div>
+                                <div className="text-[10px] text-slate-400">
                                   เหลือ {trip.remainingCapacity}
                                 </div>
                               </td>
-                              <td className="px-3 py-3 text-center">
+                              <td
+                                className={`px-2 py-3 text-right text-xs font-extrabold ${
+                                  trip.runningGapTd >= 0
+                                    ? "bg-emerald-50/60 text-emerald-700"
+                                    : "bg-rose-50/50 text-rose-700"
+                                }`}
+                              >
+                                {formatSignedGap(trip.runningGapTd)}
+                              </td>
+                              <td
+                                className={`px-2 py-3 text-right text-xs font-extrabold ${
+                                  trip.runningGapTb >= 0
+                                    ? "bg-emerald-50/60 text-emerald-700"
+                                    : "bg-rose-50/50 text-rose-700"
+                                }`}
+                              >
+                                {formatSignedGap(trip.runningGapTb)}
+                              </td>
+                              <td className="px-2 py-3 text-center">
                                 <StatusBadge
                                   status={trip.status}
+                                  size="sm"
                                   interactive
                                   onClick={() => {
                                     if (!isBusy)
@@ -1013,7 +1142,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                                   title="คลิกเพื่อเปลี่ยนสถานะเที่ยวรถ"
                                 />
                               </td>
-                              <td className="px-3 py-3 text-right">
+                              <td className="px-2 py-3 text-right">
                                 {confirmDeleteId === trip.id ? (
                                   <div className="inline-flex items-center gap-1">
                                     <button
@@ -1027,13 +1156,13 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                                     <button
                                       type="button"
                                       onClick={() => setConfirmDeleteId(null)}
-                                      className="rounded-md border border-slate-300 px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                                      className="rounded-md border border-slate-300 px-1.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
                                     >
                                       ไม่
                                     </button>
                                   </div>
                                 ) : (
-                                  <div className="inline-flex items-center gap-1">
+                                  <div className="inline-flex items-center gap-0.5">
                                     <button
                                       type="button"
                                       aria-label={`แก้ไขเที่ยวที่ ${trip.tripNumber}`}
@@ -1064,6 +1193,9 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                   <div className="md:hidden divide-y divide-slate-100">
                     {trips.map((trip) => {
                       const isBusy = busyTripId === trip.id;
+                      const displayTime =
+                        trip.departureTime ||
+                        formatBangkokTime(trip.createdAt).slice(0, 5);
                       return (
                         <div key={trip.id} className="p-3.5 space-y-2.5">
                           <div className="flex items-start justify-between gap-2">
@@ -1073,10 +1205,10 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                               </span>
                               <div>
                                 <div className="text-sm font-extrabold text-slate-900">
-                                  {trip.licensePlate} — {trip.driverName}
+                                  {trip.driverName} {trip.licensePlate}
                                 </div>
                                 <div className="text-[11px] text-slate-500 tabular-nums">
-                                  บันทึกเวลา {formatBangkokTime(trip.createdAt)} น.
+                                  เวลารถออก {displayTime} น.
                                 </div>
                               </div>
                             </div>
@@ -1109,7 +1241,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                             </div>
                             <div>
                               <div className="text-[10px] font-bold text-slate-500">
-                                รวม / เหลือ
+                                รวม / {TRUCK_CAPACITY}
                               </div>
                               <div className="text-base font-extrabold text-slate-900">
                                 {trip.totalQty}
@@ -1117,6 +1249,27 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                                   /{TRUCK_CAPACITY}
                                 </span>
                               </div>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2 text-center text-xs font-extrabold tabular-nums">
+                            <div
+                              className={`rounded-lg px-2 py-1 ${
+                                trip.runningGapTd >= 0
+                                  ? "bg-emerald-50 text-emerald-700"
+                                  : "bg-rose-50 text-rose-700"
+                              }`}
+                            >
+                              Gap TD: {formatSignedGap(trip.runningGapTd)}
+                            </div>
+                            <div
+                              className={`rounded-lg px-2 py-1 ${
+                                trip.runningGapTb >= 0
+                                  ? "bg-emerald-50 text-emerald-700"
+                                  : "bg-rose-50 text-rose-700"
+                              }`}
+                            >
+                              Gap TB: {formatSignedGap(trip.runningGapTb)}
                             </div>
                           </div>
 
@@ -1295,7 +1448,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
           {/* Quick Bottom Export Strip */}
           <footer className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-500">
             <div>
-              ระบบติดตามยอดส่งถัง • รองรับฐานข้อมูลกลางแบบ Multi-User พร้อมซิงก์อัตโนมัติ
+              ระบบติดตามยอดส่งถังเข้า LG • รองรับฐานข้อมูลกลางแบบ Multi-User พร้อมซิงก์อัตโนมัติ
             </div>
             <div className="flex items-center gap-2">
               <button
