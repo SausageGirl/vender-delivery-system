@@ -1,0 +1,404 @@
+import {
+  computeDailySummary,
+  defaultTripStatus,
+  isDeliveryStatus,
+  isValidIsoDate,
+  sanitizeNote,
+  validatePlanQuantities,
+  validateTripQuantities,
+} from "./calculations";
+import { MAX_TRIPS_PER_DAY, TRUCK_CAPACITY } from "./constants";
+import { sql, withTransaction, type QueryFn } from "./db";
+import type {
+  DailyDataResponse,
+  DailyPlan,
+  DeliveryStatus,
+  DeliveryTrip,
+  Truck,
+} from "./types";
+
+interface TruckRow {
+  id: number;
+  driver_name: string;
+  license_plate: string;
+  capacity: number;
+  display_order: number;
+}
+
+interface PlanRow {
+  delivery_date: string;
+  td_plan: number;
+  tb_plan: number;
+  updated_at: string | Date;
+}
+
+interface TripRow {
+  id: number;
+  delivery_date: string;
+  trip_number: number;
+  truck_id: number;
+  driver_name: string;
+  license_plate: string;
+  td_qty: number;
+  tb_qty: number;
+  status: string;
+  note: string;
+  created_at: string | Date;
+  updated_at: string | Date;
+}
+
+interface DateRow {
+  delivery_date: string;
+}
+
+function toIsoString(value: string | Date): string {
+  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
+}
+
+function mapTruck(row: TruckRow): Truck {
+  return {
+    id: Number(row.id),
+    driverName: row.driver_name,
+    licensePlate: row.license_plate,
+    capacity: Number(row.capacity),
+    displayOrder: Number(row.display_order),
+  };
+}
+
+function mapTrip(row: TripRow): DeliveryTrip {
+  const tdQty = Number(row.td_qty);
+  const tbQty = Number(row.tb_qty);
+  const totalQty = tdQty + tbQty;
+  const status: DeliveryStatus = isDeliveryStatus(row.status)
+    ? row.status
+    : "completed";
+  return {
+    id: Number(row.id),
+    deliveryDate: row.delivery_date,
+    tripNumber: Number(row.trip_number),
+    truckId: Number(row.truck_id),
+    driverName: row.driver_name,
+    licensePlate: row.license_plate,
+    tdQty,
+    tbQty,
+    totalQty,
+    remainingCapacity: Math.max(0, TRUCK_CAPACITY - totalQty),
+    status,
+    note: row.note ?? "",
+    createdAt: toIsoString(row.created_at),
+    updatedAt: toIsoString(row.updated_at),
+  };
+}
+
+export class DomainError extends Error {
+  readonly statusCode: number;
+
+  constructor(message: string, statusCode = 400) {
+    super(message);
+    this.statusCode = statusCode;
+  }
+}
+
+async function fetchDailyWithQuery(
+  query: QueryFn,
+  date: string,
+): Promise<DailyDataResponse> {
+  if (!isValidIsoDate(date)) {
+    throw new DomainError("รูปแบบวันที่ไม่ถูกต้อง (ต้องเป็น YYYY-MM-DD)", 400);
+  }
+
+  const [truckRows, planRows, tripRows, historyRows] = await Promise.all([
+    query<TruckRow>(
+      `SELECT id, driver_name, license_plate, capacity, display_order
+       FROM trucks
+       WHERE active = TRUE
+       ORDER BY display_order ASC, id ASC`,
+    ),
+    query<PlanRow>(
+      `SELECT delivery_date, td_plan, tb_plan, updated_at
+       FROM daily_plans
+       WHERE delivery_date = $1`,
+      [date],
+    ),
+    query<TripRow>(
+      `SELECT t.id, t.delivery_date, t.trip_number, t.truck_id,
+              tr.driver_name, tr.license_plate,
+              t.td_qty, t.tb_qty, t.status, t.note,
+              t.created_at, t.updated_at
+       FROM delivery_trips t
+       INNER JOIN trucks tr ON tr.id = t.truck_id
+       WHERE t.delivery_date = $1
+       ORDER BY t.trip_number ASC, t.id ASC`,
+      [date],
+    ),
+    query<DateRow>(
+      `SELECT delivery_date FROM (
+         SELECT delivery_date FROM daily_plans
+         UNION
+         SELECT delivery_date FROM delivery_trips
+       ) dates
+       ORDER BY delivery_date DESC
+       LIMIT 60`,
+    ),
+  ]);
+
+  const trucks = truckRows.map(mapTruck);
+  const plan: DailyPlan = planRows[0]
+    ? {
+        deliveryDate: planRows[0].delivery_date,
+        tdPlan: Number(planRows[0].td_plan),
+        tbPlan: Number(planRows[0].tb_plan),
+        updatedAt: toIsoString(planRows[0].updated_at),
+      }
+    : {
+        deliveryDate: date,
+        tdPlan: 0,
+        tbPlan: 0,
+        updatedAt: null,
+      };
+  const trips = tripRows.map(mapTrip);
+  const summary = computeDailySummary(plan, trucks, trips);
+  const historyDates = historyRows.map((r) => r.delivery_date);
+
+  return {
+    date,
+    plan,
+    trucks,
+    trips,
+    summary,
+    historyDates,
+    serverTime: new Date().toISOString(),
+  };
+}
+
+export async function getDailyData(date: string): Promise<DailyDataResponse> {
+  return fetchDailyWithQuery(sql, date);
+}
+
+export async function upsertDailyPlan(input: {
+  date: unknown;
+  tdPlan: unknown;
+  tbPlan: unknown;
+}): Promise<DailyDataResponse> {
+  if (typeof input.date !== "string" || !isValidIsoDate(input.date)) {
+    throw new DomainError("รูปแบบวันที่ไม่ถูกต้อง (ต้องเป็น YYYY-MM-DD)", 400);
+  }
+  const validated = validatePlanQuantities(input.tdPlan, input.tbPlan);
+  if (!validated.ok) {
+    throw new DomainError(validated.error, 400);
+  }
+
+  return withTransaction(async (query) => {
+    await query(
+      `INSERT INTO daily_plans (delivery_date, td_plan, tb_plan, updated_at)
+       VALUES ($1, $2, $3, NOW())
+       ON CONFLICT (delivery_date)
+       DO UPDATE SET td_plan = EXCLUDED.td_plan,
+                     tb_plan = EXCLUDED.tb_plan,
+                     updated_at = NOW()`,
+      [input.date, validated.tdPlan, validated.tbPlan],
+    );
+    return fetchDailyWithQuery(query, input.date as string);
+  });
+}
+
+export async function createTrip(input: {
+  date: unknown;
+  truckId: unknown;
+  tdQty: unknown;
+  tbQty: unknown;
+  status?: unknown;
+  note?: unknown;
+}): Promise<{ createdTripId: number; data: DailyDataResponse }> {
+  if (typeof input.date !== "string" || !isValidIsoDate(input.date)) {
+    throw new DomainError("รูปแบบวันที่ไม่ถูกต้อง (ต้องเป็น YYYY-MM-DD)", 400);
+  }
+  if (
+    typeof input.truckId !== "number" ||
+    !Number.isInteger(input.truckId) ||
+    input.truckId <= 0
+  ) {
+    throw new DomainError("กรุณาเลือกรถขนส่งให้ถูกต้อง", 400);
+  }
+
+  const qtyCheck = validateTripQuantities(input.tdQty, input.tbQty);
+  if (!qtyCheck.ok) {
+    throw new DomainError(qtyCheck.error, 400);
+  }
+
+  let status: DeliveryStatus;
+  if (input.status === undefined || input.status === null || input.status === "") {
+    status = defaultTripStatus(qtyCheck.tdQty, qtyCheck.tbQty);
+  } else if (isDeliveryStatus(input.status)) {
+    status = input.status;
+  } else {
+    throw new DomainError("สถานะเที่ยวรถไม่ถูกต้อง", 400);
+  }
+
+  const note = sanitizeNote(input.note);
+  const dateStr = input.date;
+  const truckId = input.truckId;
+
+  return withTransaction(async (query) => {
+    const truckRows = await query<{ id: number }>(
+      "SELECT id FROM trucks WHERE id = $1 AND active = TRUE",
+      [truckId],
+    );
+    if (truckRows.length === 0) {
+      throw new DomainError("ไม่พบข้อมูลรถขนส่งที่เลือก", 404);
+    }
+
+    const statsRows = await query<{ cnt: string | number; max_num: string | number }>(
+      `SELECT COUNT(*) AS cnt, COALESCE(MAX(trip_number), 0) AS max_num
+       FROM delivery_trips
+       WHERE delivery_date = $1`,
+      [dateStr],
+    );
+    const currentCount = Number(statsRows[0]?.cnt ?? 0);
+    if (currentCount >= MAX_TRIPS_PER_DAY) {
+      throw new DomainError(
+        `ไม่สามารถบันทึกเกิน ${MAX_TRIPS_PER_DAY} เที่ยวต่อวันได้`,
+        400,
+      );
+    }
+    const nextTripNumber = Number(statsRows[0]?.max_num ?? 0) + 1;
+
+    const inserted = await query<{ id: number }>(
+      `INSERT INTO delivery_trips
+         (delivery_date, trip_number, truck_id, td_qty, tb_qty, status, note, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW())
+       RETURNING id`,
+      [dateStr, nextTripNumber, truckId, qtyCheck.tdQty, qtyCheck.tbQty, status, note],
+    );
+
+    const data = await fetchDailyWithQuery(query, dateStr);
+    return { createdTripId: Number(inserted[0].id), data };
+  });
+}
+
+export async function updateTrip(
+  tripId: number,
+  input: {
+    truckId?: unknown;
+    tdQty?: unknown;
+    tbQty?: unknown;
+    status?: unknown;
+    note?: unknown;
+  },
+): Promise<DailyDataResponse> {
+  if (!Number.isInteger(tripId) || tripId <= 0) {
+    throw new DomainError("รหัสเที่ยวรถไม่ถูกต้อง", 400);
+  }
+
+  return withTransaction(async (query) => {
+    const existingRows = await query<{
+      id: number;
+      delivery_date: string;
+      truck_id: number;
+      td_qty: number;
+      tb_qty: number;
+      status: string;
+      note: string;
+    }>(
+      `SELECT id, delivery_date, truck_id, td_qty, tb_qty, status, note
+       FROM delivery_trips
+       WHERE id = $1`,
+      [tripId],
+    );
+    const existing = existingRows[0];
+    if (!existing) {
+      throw new DomainError("ไม่พบรายการเที่ยวรถที่ต้องการแก้ไข", 404);
+    }
+
+    const nextTruckId =
+      input.truckId !== undefined ? input.truckId : Number(existing.truck_id);
+    if (
+      typeof nextTruckId !== "number" ||
+      !Number.isInteger(nextTruckId) ||
+      nextTruckId <= 0
+    ) {
+      throw new DomainError("กรุณาเลือกรถขนส่งให้ถูกต้อง", 400);
+    }
+
+    if (nextTruckId !== Number(existing.truck_id)) {
+      const truckCheck = await query<{ id: number }>(
+        "SELECT id FROM trucks WHERE id = $1 AND active = TRUE",
+        [nextTruckId],
+      );
+      if (truckCheck.length === 0) {
+        throw new DomainError("ไม่พบข้อมูลรถขนส่งที่เลือก", 404);
+      }
+    }
+
+    const nextTd =
+      input.tdQty !== undefined ? input.tdQty : Number(existing.td_qty);
+    const nextTb =
+      input.tbQty !== undefined ? input.tbQty : Number(existing.tb_qty);
+    const qtyCheck = validateTripQuantities(nextTd, nextTb);
+    if (!qtyCheck.ok) {
+      throw new DomainError(qtyCheck.error, 400);
+    }
+
+    let nextStatus: DeliveryStatus = isDeliveryStatus(existing.status)
+      ? existing.status
+      : "completed";
+    if (input.status !== undefined) {
+      if (!isDeliveryStatus(input.status)) {
+        throw new DomainError("สถานะเที่ยวรถไม่ถูกต้อง", 400);
+      }
+      nextStatus = input.status;
+    }
+
+    const nextNote =
+      input.note !== undefined ? sanitizeNote(input.note) : existing.note;
+
+    await query(
+      `UPDATE delivery_trips
+       SET truck_id = $1,
+           td_qty = $2,
+           tb_qty = $3,
+           status = $4,
+           note = $5,
+           updated_at = NOW()
+       WHERE id = $6`,
+      [nextTruckId, qtyCheck.tdQty, qtyCheck.tbQty, nextStatus, nextNote, tripId],
+    );
+
+    return fetchDailyWithQuery(query, existing.delivery_date);
+  });
+}
+
+export async function deleteTrip(tripId: number): Promise<DailyDataResponse> {
+  if (!Number.isInteger(tripId) || tripId <= 0) {
+    throw new DomainError("รหัสเที่ยวรถไม่ถูกต้อง", 400);
+  }
+
+  return withTransaction(async (query) => {
+    const existingRows = await query<{ id: number; delivery_date: string }>(
+      "SELECT id, delivery_date FROM delivery_trips WHERE id = $1",
+      [tripId],
+    );
+    const existing = existingRows[0];
+    if (!existing) {
+      throw new DomainError("ไม่พบรายการเที่ยวรถที่ต้องการลบ", 404);
+    }
+
+    await query("DELETE FROM delivery_trips WHERE id = $1", [tripId]);
+
+    const remaining = await query<{ id: number }>(
+      `SELECT id
+       FROM delivery_trips
+       WHERE delivery_date = $1
+       ORDER BY trip_number ASC, id ASC`,
+      [existing.delivery_date],
+    );
+    for (let i = 0; i < remaining.length; i += 1) {
+      await query(
+        "UPDATE delivery_trips SET trip_number = $1 WHERE id = $2",
+        [i + 1, remaining[i].id],
+      );
+    }
+
+    return fetchDailyWithQuery(query, existing.delivery_date);
+  });
+}
