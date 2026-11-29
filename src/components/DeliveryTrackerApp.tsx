@@ -22,6 +22,7 @@ import {
   Truck as TruckIcon,
 } from "lucide-react";
 import {
+  buildPrintReportTitle,
   formatBangkokTime,
   formatSignedGap,
   formatThaiDate,
@@ -339,8 +340,74 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
     window.location.href = `/api/export/csv?date=${encodeURIComponent(selectedDate)}`;
   };
 
+  const printRestoreRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      printRestoreRef.current?.();
+    };
+  }, []);
+
   const handlePrint = () => {
-    window.print();
+    if (typeof window === "undefined" || typeof document === "undefined") {
+      return;
+    }
+
+    // Restore any pending print title before capturing the true base title
+    printRestoreRef.current?.();
+
+    const originalTitle = document.title;
+    let restored = false;
+    let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+    const printMediaQuery =
+      typeof window.matchMedia === "function"
+        ? window.matchMedia("print")
+        : null;
+
+    const restoreTitle = () => {
+      if (restored) return;
+      restored = true;
+      document.title = originalTitle;
+      window.removeEventListener("afterprint", restoreTitle);
+      if (printMediaQuery) {
+        if (typeof printMediaQuery.removeEventListener === "function") {
+          printMediaQuery.removeEventListener("change", onPrintMediaChange);
+        } else if (typeof printMediaQuery.removeListener === "function") {
+          printMediaQuery.removeListener(onPrintMediaChange);
+        }
+      }
+      if (fallbackTimer !== null) {
+        clearTimeout(fallbackTimer);
+        fallbackTimer = null;
+      }
+      if (printRestoreRef.current === restoreTitle) {
+        printRestoreRef.current = null;
+      }
+    };
+
+    const onPrintMediaChange = (event: MediaQueryListEvent) => {
+      if (!event.matches) {
+        restoreTitle();
+      }
+    };
+
+    printRestoreRef.current = restoreTitle;
+    document.title = buildPrintReportTitle(selectedDate);
+    window.addEventListener("afterprint", restoreTitle, { once: true });
+    if (printMediaQuery) {
+      if (typeof printMediaQuery.addEventListener === "function") {
+        printMediaQuery.addEventListener("change", onPrintMediaChange);
+      } else if (typeof printMediaQuery.addListener === "function") {
+        printMediaQuery.addListener(onPrintMediaChange);
+      }
+    }
+    fallbackTimer = setTimeout(restoreTitle, 60_000);
+
+    try {
+      window.print();
+    } catch {
+      restoreTitle();
+    }
   };
 
   const handlePickTruckForNewTrip = (truckId: number) => {

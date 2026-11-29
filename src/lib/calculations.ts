@@ -31,12 +31,41 @@ export function getTodayBangkokIso(now: Date = new Date()): string {
 }
 
 export function getCurrentBangkokHHMM(now: Date = new Date()): string {
-  return new Intl.DateTimeFormat("en-GB", {
+  const parts = new Intl.DateTimeFormat("en-GB", {
     timeZone: BANGKOK_TIMEZONE,
     hour: "2-digit",
     minute: "2-digit",
-    hour12: false,
-  }).format(now);
+    hourCycle: "h23",
+  }).formatToParts(now);
+  const rawHour = parts.find((p) => p.type === "hour")?.value ?? "00";
+  const hour = rawHour === "24" ? "00" : rawHour.padStart(2, "0");
+  const minute = (parts.find((p) => p.type === "minute")?.value ?? "00").padStart(2, "0");
+  return `${hour}:${minute}`;
+}
+
+export function formatBangkokCompactHHmm(now: Date = new Date()): string {
+  return getCurrentBangkokHHMM(now).replace(":", "");
+}
+
+export function buildPrintReportTitle(
+  reportDate: string,
+  now: Date = new Date(),
+): string {
+  return `Delivery-Report_${reportDate}_${formatBangkokCompactHHmm(now)}`;
+}
+
+export function buildCsvExportFilename(
+  reportDate: string,
+  now: Date = new Date(),
+): string {
+  return `Delivery-Report_${reportDate}_${formatBangkokCompactHHmm(now)}.csv`;
+}
+
+export function buildLineSummaryFilename(
+  reportDate: string,
+  now: Date = new Date(),
+): string {
+  return `Delivery-LINE-Summary_${reportDate}_${formatBangkokCompactHHmm(now)}.png`;
 }
 
 export function shiftIsoDate(isoDate: string, deltaDays: number): string {

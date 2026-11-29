@@ -2,7 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Check, Copy, Download, Share2, X } from "lucide-react";
-import { formatSignedGap, formatThaiDate } from "@/lib/calculations";
+import {
+  buildLineSummaryFilename,
+  formatSignedGap,
+  formatThaiDate,
+} from "@/lib/calculations";
 import { renderLineSummaryCanvas } from "@/lib/lineCardCanvas";
 import type { DailyDataResponse } from "@/lib/types";
 
@@ -59,7 +63,7 @@ export function LineSummaryModal({
     if (!canvas) return;
     const url = canvas.toDataURL("image/png");
     const link = document.createElement("a");
-    link.download = `delivery-summary-${data.date}.png`;
+    link.download = buildLineSummaryFilename(data.date);
     link.href = url;
     document.body.appendChild(link);
     link.click();
@@ -100,7 +104,7 @@ export function LineSummaryModal({
     try {
       const blob = await getCanvasBlob();
       if (!blob) throw new Error("no_blob");
-      const file = new File([blob], `delivery-summary-${data.date}.png`, {
+      const file = new File([blob], buildLineSummaryFilename(data.date), {
         type: "image/png",
       });
       if (

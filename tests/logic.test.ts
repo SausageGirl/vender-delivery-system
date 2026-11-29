@@ -2,8 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   attachRunningGaps,
+  buildCsvExportFilename,
+  buildLineSummaryFilename,
+  buildPrintReportTitle,
   computeDailySummary,
   defaultTripStatus,
+  formatBangkokCompactHHmm,
   nextTripStatus,
   validatePlanQuantities,
   validateTripQuantities,
@@ -357,4 +361,43 @@ test("repository persists Stock LG + NG per date, running gaps, free qty, and CS
   assert.equal(histPlan.summary.tbGap, -52);
 
   assert.equal(escapeCsvCell('a,"b"\nc'), '"a,""b""\nc"');
+});
+
+test("export filenames format Asia/Bangkok HHmm (UTC+7) including midnight rollover", () => {
+  // 13:42:59 UTC => 20:42 in Asia/Bangkok (UTC+7), no seconds
+  const eveningUtc = new Date("2026-11-29T13:42:59Z");
+  assert.equal(formatBangkokCompactHHmm(eveningUtc), "2042");
+  assert.equal(
+    buildPrintReportTitle("2026-11-29", eveningUtc),
+    "Delivery-Report_2026-11-29_2042",
+  );
+  assert.equal(
+    buildCsvExportFilename("2026-11-29", eveningUtc),
+    "Delivery-Report_2026-11-29_2042.csv",
+  );
+  assert.equal(
+    buildLineSummaryFilename("2026-11-29", eveningUtc),
+    "Delivery-LINE-Summary_2026-11-29_2042.png",
+  );
+
+  // Midnight rollover: 17:00 UTC => 00:00 Bangkok (must be 0000, not 2400)
+  assert.equal(formatBangkokCompactHHmm(new Date("2026-11-29T17:00:00Z")), "0000");
+  assert.equal(formatBangkokCompactHHmm(new Date("2026-11-29T17:05:45Z")), "0005");
+  assert.equal(formatBangkokCompactHHmm(new Date("2026-11-29T16:59:59Z")), "2359");
+
+  // Morning zero-padding & historical reportDate preserved while time uses current Bangkok time
+  const morningUtc = new Date("2026-11-29T00:08:15Z"); // 07:08 Bangkok
+  assert.equal(formatBangkokCompactHHmm(morningUtc), "0708");
+  assert.equal(
+    buildPrintReportTitle("2026-11-20", morningUtc),
+    "Delivery-Report_2026-11-20_0708",
+  );
+  assert.equal(
+    buildCsvExportFilename("2026-11-20", morningUtc),
+    "Delivery-Report_2026-11-20_0708.csv",
+  );
+  assert.equal(
+    buildLineSummaryFilename("2026-11-20", morningUtc),
+    "Delivery-LINE-Summary_2026-11-20_0708.png",
+  );
 });

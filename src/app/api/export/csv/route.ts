@@ -1,4 +1,8 @@
-import { getTodayBangkokIso, isValidIsoDate } from "@/lib/calculations";
+import {
+  buildCsvExportFilename,
+  getTodayBangkokIso,
+  isValidIsoDate,
+} from "@/lib/calculations";
 import { buildDailyCsv } from "@/lib/csv";
 import { DomainError, getDailyData } from "@/lib/repository";
 import { jsonError, NO_STORE_HEADERS } from "@/lib/security";
@@ -19,7 +23,7 @@ export async function GET(request: Request) {
       headers: {
         ...NO_STORE_HEADERS,
         "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": `attachment; filename="delivery-report-${dateParam}.csv"`,
+        "Content-Disposition": `attachment; filename="${buildCsvExportFilename(dateParam)}"`,
       },
     });
   } catch (error) {
