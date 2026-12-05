@@ -1,3 +1,6 @@
+/** App brand title — header, document.title, print, LINE, CSV, footer */
+export const APP_TITLE = "D1 Line_Delivery Status";
+
 export const TRUCK_CAPACITY = 72;
 export const MAX_PLAN_QTY = 100000;
 export const MAX_TRIPS_PER_DAY = 500;

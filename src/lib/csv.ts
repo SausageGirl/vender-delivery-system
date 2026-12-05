@@ -1,5 +1,5 @@
 import { formatBangkokTime, formatThaiDate } from "./calculations";
-import { PARTS, STATUS_META } from "./constants";
+import { APP_TITLE, PARTS, STATUS_META } from "./constants";
 import { laneLabel, scopeDailyData } from "./lanes";
 import type { DailyDataResponse, DeliveryLane } from "./types";
 
@@ -32,7 +32,7 @@ export function buildDailyCsv(
 
   lines.push(
     rowToCsv([
-      { v: "Delivery part for D1 Dryer Line" },
+      { v: APP_TITLE },
       { v: laneLabel(lane) },
     ]),
   );

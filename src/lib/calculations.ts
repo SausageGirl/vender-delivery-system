@@ -1,4 +1,5 @@
 import {
+  APP_TITLE,
   BANGKOK_TIMEZONE,
   MAX_NOTE_LENGTH,
   MAX_PLAN_QTY,
@@ -57,7 +58,7 @@ export function buildPrintReportTitle(
   reportDate: string,
   now: Date = new Date(),
 ): string {
-  return `Delivery-Report_${reportDate}_${formatBangkokCompactHHmm(now)}`;
+  return `${APP_TITLE}_${reportDate}_${formatBangkokCompactHHmm(now)}`;
 }
 
 export function buildCsvExportFilename(

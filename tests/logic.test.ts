@@ -609,7 +609,7 @@ test("Motor unified trips use ไม่ระบุรถ and appear in daily CS
   assert.equal(edited.summary.motorOverCartHint, false);
 
   const csv = buildDailyCsv(edited, "motor");
-  assert.ok(csv.includes("Delivery part for D1 Dryer Line"));
+  assert.ok(csv.includes("D1 Line_Delivery Status"));
   assert.ok(csv.includes("Motor"));
   assert.ok(csv.includes(PARTS.MOTOR.code));
   assert.ok(!csv.includes(PARTS.TD.code), "Motor CSV must not include TD row");
@@ -766,7 +766,7 @@ test("export filenames format Asia/Bangkok HHmm (UTC+7) including midnight rollo
   assert.equal(formatBangkokCompactHHmm(eveningUtc), "2042");
   assert.equal(
     buildPrintReportTitle("2026-11-29", eveningUtc),
-    "Delivery-Report_2026-11-29_2042",
+    "D1 Line_Delivery Status_2026-11-29_2042",
   );
   assert.equal(
     buildCsvExportFilename("2026-11-29", eveningUtc),
@@ -787,7 +787,7 @@ test("export filenames format Asia/Bangkok HHmm (UTC+7) including midnight rollo
   assert.equal(formatBangkokCompactHHmm(morningUtc), "0708");
   assert.equal(
     buildPrintReportTitle("2026-11-20", morningUtc),
-    "Delivery-Report_2026-11-20_0708",
+    "D1 Line_Delivery Status_2026-11-20_0708",
   );
   assert.equal(
     buildCsvExportFilename("2026-11-20", morningUtc),

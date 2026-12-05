@@ -31,7 +31,7 @@ import {
   nextTripStatus,
   shiftIsoDate,
 } from "@/lib/calculations";
-import { PARTS, STATUS_META } from "@/lib/constants";
+import { APP_TITLE, PARTS, STATUS_META } from "@/lib/constants";
 import { laneLabel, scopeDailyData, uiLaneToTripLane } from "@/lib/lanes";
 import type {
   DailyDataResponse,
@@ -553,7 +553,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <h1 className="text-base sm:text-lg font-extrabold tracking-tight truncate">
-                        Delivery part for D1 Dryer Line
+                        {APP_TITLE}
                       </h1>
                       <StatusBadge status={summary.overallStatus} size="sm" />
                       <span className="rounded-md bg-slate-800 border border-slate-600 px-2 py-0.5 text-[10px] font-bold text-slate-200">
@@ -2108,7 +2108,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
           {/* Quick Bottom Export Strip */}
           <footer className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-500">
             <div>
-              Delivery part for D1 Dryer Line • Multi-User sync
+              {APP_TITLE} • Multi-User sync
             </div>
             <div className="flex items-center gap-2">
               <button

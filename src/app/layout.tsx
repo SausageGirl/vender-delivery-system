@@ -1,11 +1,11 @@
 import type { Metadata, Viewport } from "next";
+import { APP_TITLE } from "@/lib/constants";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Delivery part for D1 Dryer Line",
-  description:
-    "Delivery part for D1 Dryer Line — daily plan & delivery tracking for TD, TB, and Motor New Motech with Gap, CSV, print, and LINE summary",
-  applicationName: "Delivery part for D1 Dryer Line",
+  title: APP_TITLE,
+  description: `${APP_TITLE} — daily plan & delivery tracking for TD, TB, and Motor New Motech with Gap, CSV, print, and LINE summary`,
+  applicationName: APP_TITLE,
   icons: {
     icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
     apple: [{ url: "/apple-icon", type: "image/png" }],

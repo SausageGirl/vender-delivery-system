@@ -7,6 +7,7 @@ import {
   formatSignedGap,
   formatThaiDate,
 } from "@/lib/calculations";
+import { APP_TITLE } from "@/lib/constants";
 import { renderLineSummaryCanvas } from "@/lib/lineCardCanvas";
 import type { DailyDataResponse, DeliveryLane } from "@/lib/types";
 
@@ -115,8 +116,8 @@ export function LineSummaryModal({
         (!navigator.canShare || navigator.canShare({ files: [file] }))
       ) {
         await navigator.share({
-          title: `สรุปยอดส่งถัง ${formatThaiDate(data.date, "short")}`,
-          text: `สรุปยอดส่งถังประจำวันที่ ${formatThaiDate(data.date, "short")} | Plan ${data.summary.totalPlan} | Stock LG ${data.summary.totalStockLg} | NG -${data.summary.totalNg} | ${lane === "motor" ? "ต้องส่งเพิ่ม" : "ต้องส่งเพิ่มสุทธิ (Plan-Stock LG-NG)"} ${data.summary.totalNetToDeliver} | ส่งแล้ว ${data.summary.totalDelivered} | Gap ${formatSignedGap(data.summary.totalGap)}`,
+          title: `${APP_TITLE} ${formatThaiDate(data.date, "short")}`,
+          text: `${APP_TITLE} ประจำวันที่ ${formatThaiDate(data.date, "short")} | Plan ${data.summary.totalPlan} | Stock LG ${data.summary.totalStockLg} | NG -${data.summary.totalNg} | ${lane === "motor" ? "ต้องส่งเพิ่ม" : "ต้องส่งเพิ่มสุทธิ (Plan-Stock LG-NG)"} ${data.summary.totalNetToDeliver} | ส่งแล้ว ${data.summary.totalDelivered} | Gap ${formatSignedGap(data.summary.totalGap)}`,
           files: [file],
         });
         setFeedback("เปิดหน้าต่างแชร์เรียบร้อยแล้ว");

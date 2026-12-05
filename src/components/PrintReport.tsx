@@ -6,7 +6,7 @@ import {
   formatSignedGap,
   formatThaiDate,
 } from "@/lib/calculations";
-import { PARTS, STATUS_META } from "@/lib/constants";
+import { APP_TITLE, PARTS, STATUS_META } from "@/lib/constants";
 import { laneLabel } from "@/lib/lanes";
 import type { DailyDataResponse, DeliveryLane } from "@/lib/types";
 import { StatusBadge } from "./StatusBadge";
@@ -26,7 +26,7 @@ export function PrintReport({ data, lane }: PrintReportProps) {
       <div className="flex items-start justify-between border-b-2 border-slate-900 pb-3 mb-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            Delivery part for D1 Dryer Line
+            {APP_TITLE}
           </p>
           <h1 className="text-xl font-extrabold text-slate-900 mt-0.5">
             Daily delivery report — {laneLabel(lane)}

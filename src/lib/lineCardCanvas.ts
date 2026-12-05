@@ -3,7 +3,7 @@ import {
   formatSignedGap,
   formatThaiDate,
 } from "./calculations";
-import { PARTS, STATUS_META } from "./constants";
+import { APP_TITLE, PARTS, STATUS_META } from "./constants";
 import { laneLabel } from "./lanes";
 import type { DailyDataResponse, DeliveryLane, DeliveryStatus } from "./types";
 
@@ -152,7 +152,7 @@ export async function renderLineSummaryCanvas(
   ctx.font = `600 11px ${FONT_STACK}`;
   ctx.textAlign = "left";
   ctx.textBaseline = "top";
-  ctx.fillText("Delivery part for D1 Dryer Line", pad + 4, 30);
+  ctx.fillText(APP_TITLE, pad + 4, 30);
 
   ctx.fillStyle = "#ffffff";
   ctx.font = `700 22px ${FONT_STACK}`;
@@ -618,7 +618,7 @@ export async function renderLineSummaryCanvas(
   ctx.font = `500 11px ${FONT_STACK}`;
   ctx.textAlign = "left";
   ctx.textBaseline = "top";
-  ctx.fillText("Delivery part for D1 Dryer Line", pad, footerY);
+  ctx.fillText(APP_TITLE, pad, footerY);
 
   ctx.textAlign = "right";
   ctx.fillText(

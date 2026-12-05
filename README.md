@@ -1,6 +1,6 @@
 # vender-delivery-system
 
-Delivery part for D1 Dryer Line — Tub/Drum and Motor tabs with per-lane plans, trips, and exports.
+D1 Line_Delivery Status — Tub/Drum and Motor tabs with per-lane plans, trips, and exports.
 
 ## Scripts
 
