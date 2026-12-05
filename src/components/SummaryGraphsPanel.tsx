@@ -6,17 +6,20 @@ import { scopeDailyData } from "@/lib/lanes";
 import type { DailyDataResponse, DailySummary } from "@/lib/types";
 import { StatusBadge } from "./StatusBadge";
 
+/** Summary-tab Gap only: ส่งแล้ว − Plan (not Stock/NG Gap used elsewhere). */
+function summaryGap(delivered: number, plan: number): number {
+  return delivered - plan;
+}
+
 interface MetricRow {
   key: string;
   label: string;
   sublabel: string;
   plan: number;
   delivered: number;
-  needed: number;
   gap: number;
   progressPct: number;
   status: DailySummary["tdStatus"];
-  accent: string;
 }
 
 function maxOf(...values: number[]): number {
@@ -26,45 +29,76 @@ function maxOf(...values: number[]): number {
 function BarCluster({
   plan,
   delivered,
-  needed,
+  gap,
   scaleMax,
 }: {
   plan: number;
   delivered: number;
-  needed: number;
+  gap: number;
   scaleMax: number;
 }) {
   const bars = [
     { key: "plan", label: "Plan", value: plan, fill: "#0f172a", track: "#e2e8f0" },
-    { key: "delivered", label: "ส่งแล้ว", value: delivered, fill: "#2563eb", track: "#dbeafe" },
     {
-      key: "needed",
-      label: "ต้องส่งเพิ่ม",
-      value: needed,
-      fill: "#d97706",
-      track: "#fef3c7",
+      key: "delivered",
+      label: "ส่งแล้ว",
+      value: delivered,
+      fill: "#2563eb",
+      track: "#dbeafe",
+    },
+    {
+      key: "gap",
+      label: "Gap",
+      value: gap,
+      fill: gap >= 0 ? "#059669" : "#e11d48",
+      track: gap >= 0 ? "#d1fae5" : "#ffe4e6",
     },
   ] as const;
 
   return (
-    <div className="space-y-2.5" role="img" aria-label="Plan vs ส่งแล้ว vs ต้องส่งเพิ่ม">
+    <div
+      className="space-y-2.5"
+      role="img"
+      aria-label="Plan vs ส่งแล้ว vs Gap (ส่งแล้ว − Plan)"
+    >
       {bars.map((bar) => {
         const widthPct = Math.min(100, (Math.abs(bar.value) / scaleMax) * 100);
         return (
-          <div key={bar.key} className="grid grid-cols-[88px_1fr_64px] items-center gap-2">
-            <span className="text-[11px] font-bold text-slate-600">{bar.label}</span>
-            <div className="h-3.5 overflow-hidden rounded-full" style={{ background: bar.track }}>
+          <div
+            key={bar.key}
+            className="grid grid-cols-[72px_1fr_72px] items-center gap-2"
+          >
+            <span className="text-[11px] font-bold text-slate-600">
+              {bar.label}
+            </span>
+            <div
+              className="h-3.5 overflow-hidden rounded-full"
+              style={{ background: bar.track }}
+            >
               <div
                 className="h-full rounded-full transition-[width] duration-500"
                 style={{ width: `${widthPct}%`, background: bar.fill }}
               />
             </div>
-            <span className="text-right text-xs font-extrabold tabular-nums text-slate-900">
-              {bar.value.toLocaleString()}
+            <span
+              className={`text-right text-xs font-extrabold tabular-nums ${
+                bar.key === "gap"
+                  ? gap >= 0
+                    ? "text-emerald-700"
+                    : "text-rose-700"
+                  : "text-slate-900"
+              }`}
+            >
+              {bar.key === "gap"
+                ? formatSignedGap(bar.value)
+                : bar.value.toLocaleString()}
             </span>
           </div>
         );
       })}
+      <p className="text-[10px] font-semibold text-slate-500">
+        Gap = ส่งแล้ว − Plan
+      </p>
     </div>
   );
 }
@@ -76,19 +110,17 @@ function GroupedColumnChart({
   rows: MetricRow[];
   title: string;
 }) {
-  const scaleMax = maxOf(
-    ...rows.flatMap((r) => [r.plan, r.delivered, r.needed]),
-  );
+  const scaleMax = maxOf(...rows.flatMap((r) => [r.plan, r.delivered]));
   const chartH = 180;
   const chartPadTop = 16;
   const chartPadBottom = 36;
   const plotH = chartH - chartPadTop - chartPadBottom;
-  const groupGap = 28;
-  const barW = 18;
-  const barGap = 6;
-  const barsPerGroup = 3;
+  const groupGap = 36;
+  const barW = 22;
+  const barGap = 8;
+  const barsPerGroup = 2;
   const groupW = barsPerGroup * barW + (barsPerGroup - 1) * barGap;
-  const width = Math.max(320, rows.length * (groupW + groupGap) + 40);
+  const width = Math.max(280, rows.length * (groupW + groupGap) + 40);
 
   const series = [
     { key: "plan", label: "Plan", color: "#0f172a", get: (r: MetricRow) => r.plan },
@@ -98,19 +130,13 @@ function GroupedColumnChart({
       color: "#2563eb",
       get: (r: MetricRow) => r.delivered,
     },
-    {
-      key: "needed",
-      label: "ต้องส่งเพิ่ม",
-      color: "#d97706",
-      get: (r: MetricRow) => r.needed,
-    },
   ] as const;
 
   return (
     <div className="overflow-x-auto">
       <svg
         viewBox={`0 0 ${width} ${chartH}`}
-        className="w-full min-w-[320px] h-auto"
+        className="w-full min-w-[280px] h-auto"
         role="img"
         aria-label={title}
       >
@@ -204,10 +230,9 @@ function LaneSection({
   title,
   badgeClass,
   rows,
-  laneGap,
-  laneNeeded,
   laneDelivered,
   lanePlan,
+  laneGap,
   overallStatus,
   progressPct,
 }: {
@@ -216,13 +241,12 @@ function LaneSection({
   rows: MetricRow[];
   lanePlan: number;
   laneDelivered: number;
-  laneNeeded: number;
   laneGap: number;
   overallStatus: DailySummary["overallStatus"];
   progressPct: number;
 }) {
   const scaleMax = maxOf(
-    ...rows.flatMap((r) => [r.plan, r.delivered, r.needed]),
+    ...rows.flatMap((r) => [r.plan, r.delivered, r.gap]),
   );
 
   return (
@@ -238,13 +262,13 @@ function LaneSection({
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
-            Plan vs ส่งแล้ว vs ต้องส่งเพิ่ม · Gap แสดงสถานะคงเหลือของพาสนี้เท่านั้น
+            Plan vs ส่งแล้ว · Gap = ส่งแล้ว − Plan (มุมมอง Summary นี้เท่านั้น)
           </p>
         </div>
         <StatusBadge status={overallStatus} />
       </div>
 
-      <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-4 sm:p-5 border-b border-slate-100">
+      <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3 sm:p-5 border-b border-slate-100">
         <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5">
           <p className="text-[10px] font-bold text-slate-500">Total Plan</p>
           <p className="mt-1 text-xl font-extrabold tabular-nums text-slate-900">
@@ -260,20 +284,16 @@ function LaneSection({
             ความคืบหน้า {progressPct}%
           </p>
         </div>
-        <div className="rounded-xl border border-amber-200 bg-amber-50/50 px-3 py-2.5">
-          <p className="text-[10px] font-bold text-amber-800">ต้องส่งเพิ่ม</p>
-          <p className="mt-1 text-xl font-extrabold tabular-nums text-amber-900">
-            {laneNeeded.toLocaleString()}
-          </p>
-        </div>
         <div
-          className={`rounded-xl border px-3 py-2.5 ${
+          className={`rounded-xl border px-3 py-2.5 col-span-2 sm:col-span-1 ${
             laneGap >= 0
               ? "border-emerald-200 bg-emerald-50/50"
               : "border-rose-200 bg-rose-50/50"
           }`}
         >
-          <p className="text-[10px] font-bold text-slate-600">Gap</p>
+          <p className="text-[10px] font-bold text-slate-600">
+            Gap (ส่งแล้ว − Plan)
+          </p>
           <p
             className={`mt-1 text-xl font-extrabold tabular-nums ${
               laneGap >= 0 ? "text-emerald-700" : "text-rose-700"
@@ -309,7 +329,8 @@ function LaneSection({
                     </span>
                   </p>
                   <p className="text-[11px] font-semibold text-slate-500 tabular-nums">
-                    Gap {formatSignedGap(row.gap)} · ความคืบหน้า {row.progressPct}%
+                    Gap {formatSignedGap(row.gap)} · ความคืบหน้า{" "}
+                    {row.progressPct}%
                   </p>
                 </div>
                 <StatusBadge status={row.status} size="sm" />
@@ -317,7 +338,7 @@ function LaneSection({
               <BarCluster
                 plan={row.plan}
                 delivered={row.delivered}
-                needed={row.needed}
+                gap={row.gap}
                 scaleMax={scaleMax}
               />
             </div>
@@ -338,6 +359,11 @@ export function SummaryGraphsPanel({ data }: SummaryGraphsPanelProps) {
   const tubSummary = tub.summary;
   const motorSummary = motor.summary;
 
+  const tubPlan = tubSummary.tdPlan + tubSummary.tbPlan;
+  const tubDelivered = tubSummary.tdDelivered + tubSummary.tbDelivered;
+  const motorPlan = motorSummary.motorPlan;
+  const motorDelivered = motorSummary.motorDelivered;
+
   const tubRows: MetricRow[] = [
     {
       key: "td",
@@ -345,11 +371,9 @@ export function SummaryGraphsPanel({ data }: SummaryGraphsPanelProps) {
       sublabel: PARTS.TD.code,
       plan: tubSummary.tdPlan,
       delivered: tubSummary.tdDelivered,
-      needed: tubSummary.tdNetToDeliver,
-      gap: tubSummary.tdGap,
+      gap: summaryGap(tubSummary.tdDelivered, tubSummary.tdPlan),
       progressPct: tubSummary.tdProgressPct,
       status: tubSummary.tdStatus,
-      accent: "indigo",
     },
     {
       key: "tb",
@@ -357,23 +381,19 @@ export function SummaryGraphsPanel({ data }: SummaryGraphsPanelProps) {
       sublabel: PARTS.TB.code,
       plan: tubSummary.tbPlan,
       delivered: tubSummary.tbDelivered,
-      needed: tubSummary.tbNetToDeliver,
-      gap: tubSummary.tbGap,
+      gap: summaryGap(tubSummary.tbDelivered, tubSummary.tbPlan),
       progressPct: tubSummary.tbProgressPct,
       status: tubSummary.tbStatus,
-      accent: "cyan",
     },
     {
       key: "tub-total",
       label: "รวม Tub/Drum",
       sublabel: "TD + TB",
-      plan: tubSummary.tdPlan + tubSummary.tbPlan,
-      delivered: tubSummary.tdDelivered + tubSummary.tbDelivered,
-      needed: tubSummary.tdNetToDeliver + tubSummary.tbNetToDeliver,
-      gap: tubSummary.tdGap + tubSummary.tbGap,
+      plan: tubPlan,
+      delivered: tubDelivered,
+      gap: summaryGap(tubDelivered, tubPlan),
       progressPct: tubSummary.totalProgressPct,
       status: tubSummary.overallStatus,
-      accent: "slate",
     },
   ];
 
@@ -382,13 +402,11 @@ export function SummaryGraphsPanel({ data }: SummaryGraphsPanelProps) {
       key: "motor",
       label: "Motor",
       sublabel: PARTS.MOTOR.code,
-      plan: motorSummary.motorPlan,
-      delivered: motorSummary.motorDelivered,
-      needed: motorSummary.motorNetToDeliver,
-      gap: motorSummary.motorGap,
+      plan: motorPlan,
+      delivered: motorDelivered,
+      gap: summaryGap(motorDelivered, motorPlan),
       progressPct: motorSummary.motorProgressPct,
       status: motorSummary.motorStatus,
-      accent: "teal",
     },
   ];
 
@@ -399,21 +417,23 @@ export function SummaryGraphsPanel({ data }: SummaryGraphsPanelProps) {
           สรุป / Summary — สถานะส่งงานวันนี้
         </h2>
         <p className="mt-1 text-xs text-slate-300 max-w-3xl">
-          กราฟแยกพาสชัดเจน: Tub/Drum และ Motor ไม่รวมยอดข้ามพาส
-          ดู Plan · ส่งแล้ว · ต้องส่งเพิ่ม · Gap ของวันที่{" "}
-          <span className="font-semibold text-white tabular-nums">{data.date}</span>
+          กราฟแยกพาสชัดเจน: Tub/Drum และ Motor ไม่รวมยอดข้ามพาส · Plan vs ส่งแล้ว
+          · Gap = ส่งแล้ว − Plan ของวันที่{" "}
+          <span className="font-semibold text-white tabular-nums">
+            {data.date}
+          </span>
         </p>
         <div className="mt-3 flex flex-wrap gap-2 text-[11px] font-bold">
           <span className="rounded-lg bg-white/10 border border-white/15 px-2.5 py-1">
-            Tub/Drum Plan {(tubSummary.tdPlan + tubSummary.tbPlan).toLocaleString()}
+            Tub/Drum Plan {tubPlan.toLocaleString()}
           </span>
           <span className="rounded-lg bg-white/10 border border-white/15 px-2.5 py-1">
-            Motor Plan {motorSummary.motorPlan.toLocaleString()}
+            Motor Plan {motorPlan.toLocaleString()}
           </span>
           <span className="rounded-lg bg-blue-500/20 border border-blue-300/30 px-2.5 py-1 text-blue-100">
-            ส่งแล้ว Tub {(tubSummary.tdDelivered + tubSummary.tbDelivered).toLocaleString()}
+            ส่งแล้ว Tub {tubDelivered.toLocaleString()}
             {" · "}
-            Motor {motorSummary.motorDelivered.toLocaleString()}
+            Motor {motorDelivered.toLocaleString()}
           </span>
         </div>
       </section>
@@ -422,10 +442,9 @@ export function SummaryGraphsPanel({ data }: SummaryGraphsPanelProps) {
         title="1. Tub / Drum"
         badgeClass="bg-blue-50 text-blue-700 border border-blue-100"
         rows={tubRows}
-        lanePlan={tubSummary.tdPlan + tubSummary.tbPlan}
-        laneDelivered={tubSummary.tdDelivered + tubSummary.tbDelivered}
-        laneNeeded={tubSummary.tdNetToDeliver + tubSummary.tbNetToDeliver}
-        laneGap={tubSummary.tdGap + tubSummary.tbGap}
+        lanePlan={tubPlan}
+        laneDelivered={tubDelivered}
+        laneGap={summaryGap(tubDelivered, tubPlan)}
         overallStatus={tubSummary.overallStatus}
         progressPct={tubSummary.totalProgressPct}
       />
@@ -434,10 +453,9 @@ export function SummaryGraphsPanel({ data }: SummaryGraphsPanelProps) {
         title="2. Motor"
         badgeClass="bg-teal-50 text-teal-700 border border-teal-100"
         rows={motorRows}
-        lanePlan={motorSummary.motorPlan}
-        laneDelivered={motorSummary.motorDelivered}
-        laneNeeded={motorSummary.motorNetToDeliver}
-        laneGap={motorSummary.motorGap}
+        lanePlan={motorPlan}
+        laneDelivered={motorDelivered}
+        laneGap={summaryGap(motorDelivered, motorPlan)}
         overallStatus={motorSummary.motorStatus}
         progressPct={motorSummary.motorProgressPct}
       />
