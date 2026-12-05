@@ -61,26 +61,52 @@ export function PrintReport({ data }: PrintReportProps) {
         </div>
         <div className="rounded-lg border border-slate-300 p-2">
           <p className="text-[11px] text-amber-800 font-semibold">ต้องส่งเพิ่ม</p>
-          <p className="text-lg font-extrabold tabular-nums text-amber-800 mt-0.5">
-            {summary.totalNetToDeliver.toLocaleString()}
+          <p className="mt-0.5 text-[10px] font-bold tabular-nums text-slate-700">
+            Tub/Drum {(summary.tdNetToDeliver + summary.tbNetToDeliver).toLocaleString()}
+          </p>
+          <p className="text-[10px] font-bold tabular-nums text-teal-700">
+            Motor {summary.motorNetToDeliver.toLocaleString()}
+          </p>
+          <p className="text-sm font-extrabold tabular-nums text-amber-800 mt-0.5">
+            รวม {summary.totalNetToDeliver.toLocaleString()}
           </p>
         </div>
         <div className="rounded-lg border border-slate-300 p-2">
           <p className="text-[11px] text-slate-500 font-semibold">
             ส่งแล้ว ({summary.totalTrips} เที่ยว)
           </p>
-          <p className="text-lg font-extrabold tabular-nums text-blue-700 mt-0.5">
-            {summary.totalDelivered.toLocaleString()}
+          <p className="mt-0.5 text-[10px] font-bold tabular-nums text-slate-700">
+            Tub/Drum {(summary.tdDelivered + summary.tbDelivered).toLocaleString()}
+          </p>
+          <p className="text-[10px] font-bold tabular-nums text-teal-700">
+            Motor {summary.motorDelivered.toLocaleString()}
+          </p>
+          <p className="text-sm font-extrabold tabular-nums text-blue-700 mt-0.5">
+            รวม {summary.totalDelivered.toLocaleString()}
           </p>
         </div>
         <div className="rounded-lg border border-slate-300 p-2">
           <p className="text-[11px] text-slate-500 font-semibold">Gap คงเหลือ</p>
           <p
-            className={`text-lg font-extrabold tabular-nums mt-0.5 ${
+            className={`mt-0.5 text-[10px] font-bold tabular-nums ${
+              summary.tdGap + summary.tbGap >= 0 ? "text-emerald-700" : "text-rose-700"
+            }`}
+          >
+            Tub/Drum {formatSignedGap(summary.tdGap + summary.tbGap)}
+          </p>
+          <p
+            className={`text-[10px] font-bold tabular-nums ${
+              summary.motorGap >= 0 ? "text-emerald-700" : "text-rose-700"
+            }`}
+          >
+            Motor {formatSignedGap(summary.motorGap)}
+          </p>
+          <p
+            className={`text-sm font-extrabold tabular-nums mt-0.5 ${
               summary.totalGap >= 0 ? "text-emerald-700" : "text-rose-700"
             }`}
           >
-            {formatSignedGap(summary.totalGap)}
+            รวม {formatSignedGap(summary.totalGap)}
           </p>
         </div>
       </div>
@@ -189,9 +215,42 @@ export function PrintReport({ data }: PrintReportProps) {
                 {STATUS_META[summary.tbStatus].label}
               </td>
             </tr>
+            <tr>
+              <td className="border border-slate-300 px-2 py-1.5 font-mono font-semibold">
+                {PARTS.MOTOR.code}
+              </td>
+              <td className="border border-slate-300 px-2 py-1.5 text-center font-bold">
+                Motor
+              </td>
+              <td className="border border-slate-300 px-2 py-1.5 text-right">
+                {summary.motorPlan.toLocaleString()}
+              </td>
+              <td className="border border-slate-300 px-2 py-1.5 text-right font-semibold text-violet-700">
+                {summary.motorStockLg.toLocaleString()}
+              </td>
+              <td className="border border-slate-300 px-2 py-1.5 text-right font-semibold text-orange-700">
+                {summary.motorNg > 0 ? `-${summary.motorNg.toLocaleString()}` : "0"}
+              </td>
+              <td className="border border-slate-300 px-2 py-1.5 text-right">
+                {summary.motorNetToDeliver.toLocaleString()}
+              </td>
+              <td className="border border-slate-300 px-2 py-1.5 text-right font-bold">
+                {summary.motorDelivered.toLocaleString()}
+              </td>
+              <td
+                className={`border border-slate-300 px-2 py-1.5 text-right font-bold ${
+                  summary.motorGap >= 0 ? "text-emerald-700" : "text-rose-700"
+                }`}
+              >
+                {formatSignedGap(summary.motorGap)}
+              </td>
+              <td className="border border-slate-300 px-2 py-1.5 text-center">
+                {STATUS_META[summary.motorStatus].label}
+              </td>
+            </tr>
             <tr className="bg-slate-50 font-bold">
               <td className="border border-slate-300 px-2 py-1.5" colSpan={2}>
-                รวมทั้งหมด (TD + TB)
+                รวมทั้งหมด (TD + TB + Motor)
               </td>
               <td className="border border-slate-300 px-2 py-1.5 text-right">
                 {summary.totalPlan.toLocaleString()}

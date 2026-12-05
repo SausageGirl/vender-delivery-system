@@ -464,6 +464,10 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
 
   const remainingToDeliverNow = Math.max(0, -summary.totalGap);
 
+  const tubNetToDeliver = summary.tdNetToDeliver + summary.tbNetToDeliver;
+  const tubDelivered = summary.tdDelivered + summary.tbDelivered;
+  const tubGap = summary.tdGap + summary.tbGap;
+
   return (
     <>
       <div className="no-print min-h-screen pb-12">
@@ -709,49 +713,89 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
               </p>
             </div>
 
-            {/* Net Required to Deliver (Total Plan - Stock LG + NG) */}
+            {/* Net Required — split Tub/Drum vs Motor */}
             <div className="rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50/70 to-white p-4 shadow-xs">
               <div className="flex items-center justify-between">
                 <p className="text-xs font-bold text-amber-800">ต้องส่งเพิ่ม</p>
                 <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
-                  สุทธิวันนี้
+                  แยกกลุ่ม
                 </span>
               </div>
-              <p className="mt-2 text-2xl sm:text-3xl font-extrabold tabular-nums text-amber-800">
-                {summary.totalNetToDeliver.toLocaleString()}
-                <span className="ml-1 text-xs font-semibold text-amber-600">
-                  ชิ้น
-                </span>
-              </p>
-              <p className="mt-1.5 text-[11px] text-slate-600 tabular-nums">
-                TD {summary.tdNetToDeliver.toLocaleString()} • TB{" "}
-                {summary.tbNetToDeliver.toLocaleString()} • M{" "}
-                {summary.motorNetToDeliver.toLocaleString()}
-              </p>
+              <div className="mt-2 space-y-1.5 text-sm tabular-nums">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-[11px] font-bold text-slate-600">
+                    Tub/Drum
+                  </span>
+                  <span className="text-base font-extrabold text-amber-900">
+                    {tubNetToDeliver.toLocaleString()}
+                    <span className="ml-0.5 text-[10px] font-semibold text-amber-700">
+                      ชิ้น
+                    </span>
+                  </span>
+                </div>
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-[11px] font-bold text-teal-700">
+                    Motor
+                  </span>
+                  <span className="text-base font-extrabold text-teal-800">
+                    {summary.motorNetToDeliver.toLocaleString()}
+                    <span className="ml-0.5 text-[10px] font-semibold text-teal-600">
+                      ชิ้น
+                    </span>
+                  </span>
+                </div>
+                <div className="flex items-baseline justify-between gap-2 border-t border-amber-200/80 pt-1.5">
+                  <span className="text-[11px] font-bold text-slate-500">รวม</span>
+                  <span className="text-lg font-extrabold text-amber-800">
+                    {summary.totalNetToDeliver.toLocaleString()}
+                  </span>
+                </div>
+              </div>
             </div>
 
-            {/* Total Delivery */}
+            {/* Delivered — split Tub/Drum vs Motor */}
             <div className="rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50/80 to-white p-4 shadow-xs">
               <div className="flex items-center justify-between">
                 <p className="text-xs font-bold text-blue-700">ส่งแล้วจำนวน</p>
                 <span className="rounded-md bg-blue-100 px-1.5 py-0.5 text-[10px] font-bold text-blue-700 tabular-nums">
-                  {summary.totalTrips} เที่ยว • {summary.totalProgressPct}%
+                  {summary.totalTrips} เที่ยว
                 </span>
               </div>
-              <p className="mt-2 text-2xl sm:text-3xl font-extrabold tabular-nums text-blue-700">
-                {summary.totalDelivered.toLocaleString()}
-                <span className="ml-1 text-xs font-semibold text-blue-500">
-                  ชิ้น
-                </span>
-              </p>
-              <p className="mt-1.5 text-[11px] text-slate-600 tabular-nums">
-                TD {summary.tdDelivered.toLocaleString()} • TB{" "}
-                {summary.tbDelivered.toLocaleString()} • M{" "}
-                {summary.motorDelivered.toLocaleString()}
-              </p>
+              <div className="mt-2 space-y-1.5 text-sm tabular-nums">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-[11px] font-bold text-slate-600">
+                    Tub/Drum
+                  </span>
+                  <span className="text-base font-extrabold text-blue-800">
+                    {tubDelivered.toLocaleString()}
+                    <span className="ml-0.5 text-[10px] font-semibold text-blue-600">
+                      ชิ้น
+                    </span>
+                  </span>
+                </div>
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-[11px] font-bold text-teal-700">
+                    Motor
+                  </span>
+                  <span className="text-base font-extrabold text-teal-800">
+                    {summary.motorDelivered.toLocaleString()}
+                    <span className="ml-0.5 text-[10px] font-semibold text-teal-600">
+                      ชิ้น
+                    </span>
+                  </span>
+                </div>
+                <div className="flex items-baseline justify-between gap-2 border-t border-blue-200/80 pt-1.5">
+                  <span className="text-[11px] font-bold text-slate-500">
+                    รวม • {summary.totalProgressPct}%
+                  </span>
+                  <span className="text-lg font-extrabold text-blue-700">
+                    {summary.totalDelivered.toLocaleString()}
+                  </span>
+                </div>
+              </div>
             </div>
 
-            {/* Signed Gap (Stock LG + Delivered - NG - Plan) */}
+            {/* Gap — split Tub/Drum vs Motor */}
             <div
               className={`rounded-2xl border p-4 shadow-xs ${
                 summary.totalGap >= 0 && summary.totalPlan > 0
@@ -763,25 +807,52 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                 <p className="text-xs font-bold text-slate-600">Gap คงเหลือ</p>
                 <StatusBadge status={summary.overallStatus} size="sm" />
               </div>
-              <p
-                className={`mt-2 text-2xl sm:text-3xl font-extrabold tabular-nums ${
-                  summary.totalGap >= 0 && summary.totalPlan > 0
-                    ? "text-emerald-700"
-                    : summary.totalGap < 0
-                      ? "text-rose-700"
-                      : "text-slate-900"
-                }`}
-              >
-                {formatSignedGap(summary.totalGap)}
-                <span className="ml-1 text-xs font-semibold text-slate-500">
-                  ชิ้น
-                </span>
-              </p>
-              <p className="mt-1.5 text-[11px] text-slate-600 tabular-nums">
-                TD {formatSignedGap(summary.tdGap)} • TB{" "}
-                {formatSignedGap(summary.tbGap)} • M{" "}
-                {formatSignedGap(summary.motorGap)}
-              </p>
+              <div className="mt-2 space-y-1.5 text-sm tabular-nums">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-[11px] font-bold text-slate-600">
+                    Tub/Drum
+                  </span>
+                  <span
+                    className={`text-base font-extrabold ${
+                      tubGap >= 0 ? "text-emerald-700" : "text-rose-700"
+                    }`}
+                  >
+                    {formatSignedGap(tubGap)}
+                    <span className="ml-0.5 text-[10px] font-semibold text-slate-500">
+                      ชิ้น
+                    </span>
+                  </span>
+                </div>
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-[11px] font-bold text-teal-700">
+                    Motor
+                  </span>
+                  <span
+                    className={`text-base font-extrabold ${
+                      summary.motorGap >= 0 ? "text-emerald-700" : "text-rose-700"
+                    }`}
+                  >
+                    {formatSignedGap(summary.motorGap)}
+                    <span className="ml-0.5 text-[10px] font-semibold text-slate-500">
+                      ชิ้น
+                    </span>
+                  </span>
+                </div>
+                <div className="flex items-baseline justify-between gap-2 border-t border-slate-200/80 pt-1.5">
+                  <span className="text-[11px] font-bold text-slate-500">รวม</span>
+                  <span
+                    className={`text-lg font-extrabold ${
+                      summary.totalGap >= 0 && summary.totalPlan > 0
+                        ? "text-emerald-700"
+                        : summary.totalGap < 0
+                          ? "text-rose-700"
+                          : "text-slate-900"
+                    }`}
+                  >
+                    {formatSignedGap(summary.totalGap)}
+                  </span>
+                </div>
+              </div>
             </div>
           </section>
 
