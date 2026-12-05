@@ -848,10 +848,22 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                   ? "border-emerald-200 bg-gradient-to-br from-emerald-50/80 to-white"
                   : "border-rose-200 bg-gradient-to-br from-rose-50/70 to-white"
               }`}
+              aria-label={`Gap คงเหลือ ${laneLabel(activeLane)}`}
             >
               <div className="flex items-center justify-between gap-1">
                 <p className="text-xs font-bold text-slate-600">Gap คงเหลือ</p>
-                <StatusBadge status={summary.overallStatus} size="sm" />
+                <div className="flex items-center gap-1">
+                  <span
+                    className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
+                      isMotorLane
+                        ? "bg-teal-50 text-teal-700"
+                        : "bg-slate-100 text-slate-600"
+                    }`}
+                  >
+                    {laneLabel(activeLane)}
+                  </span>
+                  <StatusBadge status={summary.overallStatus} size="sm" />
+                </div>
               </div>
               <p
                 className={`mt-2 text-2xl sm:text-3xl font-extrabold tabular-nums ${
@@ -864,6 +876,12 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
               >
                 {formatSignedGap(summary.totalGap)}
                 <span className="ml-1 text-xs font-semibold text-slate-500">ชิ้น</span>
+              </p>
+              <p className="mt-1.5 text-[11px] text-slate-500 tabular-nums">
+                {stockLabel} {summary.totalStockLg.toLocaleString()} + ส่งแล้ว{" "}
+                {summary.totalDelivered.toLocaleString()} − NG{" "}
+                {summary.totalNg.toLocaleString()} − Plan{" "}
+                {summary.totalPlan.toLocaleString()}
               </p>
             </div>
           </section>
@@ -1343,7 +1361,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                   <span className="font-bold text-slate-900">
                     {summary.totalNetToDeliver.toLocaleString()} ชิ้น
                   </span>{" "}
-                  • Gap คงเหลือ{" "}
+                  • Gap คงเหลือ ({laneLabel(activeLane)}){" "}
                   <span className="font-bold text-blue-700">
                     {formatSignedGap(summary.totalGap)} ชิ้น
                   </span>
