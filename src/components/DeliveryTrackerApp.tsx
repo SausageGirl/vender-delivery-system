@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import {
   buildPrintReportTitle,
+  computeTruckStatus,
   formatBangkokTime,
   formatSignedGap,
   formatThaiDate,
@@ -484,10 +485,51 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
   const isMotorLane = activeLane === "motor";
   const stockLabel = isMotorLane ? "Begin stock" : "Stock LG";
 
+  const unspecifiedMotorTrips = useMemo(
+    () => (isMotorLane ? trips.filter((t) => t.truckId === null) : []),
+    [isMotorLane, trips],
+  );
+
+  const unspecifiedMotorSummary = useMemo(() => {
+    if (!isMotorLane || unspecifiedMotorTrips.length === 0) return null;
+    let motorDelivered = 0;
+    let completedTrips = 0;
+    let inProgressTrips = 0;
+    let waitingTrips = 0;
+    for (const t of unspecifiedMotorTrips) {
+      motorDelivered += t.motorQty;
+      if (t.status === "completed") completedTrips += 1;
+      else if (t.status === "in_progress") inProgressTrips += 1;
+      else waitingTrips += 1;
+    }
+    return {
+      tripCount: unspecifiedMotorTrips.length,
+      motorDelivered,
+      totalDelivered: motorDelivered,
+      status: computeTruckStatus(unspecifiedMotorTrips),
+      completedTrips,
+      inProgressTrips,
+      waitingTrips,
+    };
+  }, [isMotorLane, unspecifiedMotorTrips]);
+
   const filteredTrucks = useMemo(() => {
     if (truckFilter === "all") return summary.truckSummaries;
     return summary.truckSummaries.filter((t) => t.status === truckFilter);
   }, [summary.truckSummaries, truckFilter]);
+
+  const showUnspecifiedMotorRow =
+    Boolean(unspecifiedMotorSummary) &&
+    (truckFilter === "all" ||
+      unspecifiedMotorSummary?.status === truckFilter);
+
+  const truckFilterCounts = useMemo(() => {
+    const counts = { ...summary.truckStatusCounts };
+    if (!unspecifiedMotorSummary) return counts;
+    counts.total += 1;
+    counts[unspecifiedMotorSummary.status] += 1;
+    return counts;
+  }, [summary.truckStatusCounts, unspecifiedMotorSummary]);
 
   // Trip numbers are per lane only — never use the other tab's sequence.
   const laneTripNumbers = trips
@@ -1529,22 +1571,24 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                                     </button>
                                   </div>
                                 ) : (
-                                  <div className="inline-flex items-center gap-0.5">
+                                  <div className="inline-flex items-center gap-1">
                                     <button
                                       type="button"
                                       aria-label={`แก้ไขเที่ยวที่ ${trip.tripNumber}`}
                                       onClick={() => setEditingTrip(trip)}
-                                      className="rounded-lg p-1.5 text-slate-500 hover:bg-blue-50 hover:text-blue-700 cursor-pointer"
+                                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-blue-50 hover:text-blue-700 cursor-pointer"
                                     >
-                                      <Edit3 className="h-4 w-4" />
+                                      <Edit3 className="h-3.5 w-3.5" />
+                                      แก้ไข
                                     </button>
                                     <button
                                       type="button"
                                       aria-label={`ลบเที่ยวที่ ${trip.tripNumber}`}
                                       onClick={() => setConfirmDeleteId(trip.id)}
-                                      className="rounded-lg p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-700 cursor-pointer"
+                                      className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-2 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 cursor-pointer"
                                     >
-                                      <Trash2 className="h-4 w-4" />
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                      ลบ
                                     </button>
                                   </div>
                                 )}
@@ -1707,15 +1751,20 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
             </section>
           </div>
 
-          {/* 11 Vendor Trucks Status Grid */}
+          {/* Daily truck status — one readable row per truck */}
           <section className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 bg-slate-50/80 px-4 py-3 sm:px-5">
               <div>
                 <h2 className="text-sm font-bold text-slate-900">
-                  สถานะรถขนส่ง — {laneLabel(activeLane)} ({trucks.length} คัน)
+                  สถานะรถขนส่งประจำวัน — {laneLabel(activeLane)} (
+                  {truckFilterCounts.total} รายการ)
                 </h2>
                 <p className="text-xs text-slate-500">
-                  แสดงยอดส่งสะสมและสถานะรายคัน — กด &quot;+ เพิ่มเที่ยว&quot; เพื่อเลือกรถคันนั้นทันที
+                  แสดงยอดส่งสะสมและสถานะรายคันเป็นแถว — กด &quot;+ เพิ่มเที่ยว&quot;
+                  เพื่อเลือกรถคันนั้นทันที
+                  {isMotorLane
+                    ? " · เที่ยว Motor (รวมไม่ระบุรถ) แก้ไข/ลบได้จากแถวย่อย"
+                    : ""}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
@@ -1723,19 +1772,19 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                   [
                     {
                       key: "all",
-                      label: `ทั้งหมด (${summary.truckStatusCounts.total})`,
+                      label: `ทั้งหมด (${truckFilterCounts.total})`,
                     },
                     {
                       key: "completed",
-                      label: `ส่งจบ (${summary.truckStatusCounts.completed})`,
+                      label: `ส่งจบ (${truckFilterCounts.completed})`,
                     },
                     {
                       key: "in_progress",
-                      label: `ส่งอยู่ (${summary.truckStatusCounts.in_progress})`,
+                      label: `ส่งอยู่ (${truckFilterCounts.in_progress})`,
                     },
                     {
                       key: "waiting",
-                      label: `รอส่ง (${summary.truckStatusCounts.waiting})`,
+                      label: `รอส่ง (${truckFilterCounts.waiting})`,
                     },
                   ] as Array<{ key: TruckFilter; label: string }>
                 ).map((f) => (
@@ -1755,74 +1804,292 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 sm:p-5">
-              {filteredTrucks.map((item) => {
-                const { truck } = item;
-                const borderAccent =
-                  item.status === "completed"
-                    ? "border-l-emerald-500"
-                    : item.status === "in_progress"
-                      ? "border-l-amber-500"
-                      : "border-l-rose-400";
-                return (
-                  <div
-                    key={truck.id}
-                    className={`rounded-xl border border-slate-200 border-l-4 ${borderAccent} bg-white p-3.5 shadow-2xs flex flex-col justify-between gap-3`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-[11px] font-bold text-slate-400 tabular-nums">
-                            #{truck.displayOrder}
-                          </span>
-                          <span className="text-sm font-extrabold text-slate-900 tabular-nums">
-                            {truck.licensePlate}
-                          </span>
-                        </div>
-                        <p className="text-xs font-semibold text-slate-600 mt-0.5">
-                          {truck.driverName}
-                        </p>
-                      </div>
-                      <StatusBadge status={item.status} size="sm" />
-                    </div>
+            <div className="overflow-x-auto">
+              <div className="min-w-[720px]">
+                <div className="grid grid-cols-[48px_minmax(140px,1.4fr)_minmax(120px,1fr)_56px_repeat(2,64px)_72px_88px_108px] gap-2 border-b border-slate-200 bg-slate-50/70 px-4 py-2 text-[11px] font-bold text-slate-500 sm:px-5">
+                  <div className="text-center">#</div>
+                  <div>ทะเบียนรถ</div>
+                  <div>พนักงานขับรถ</div>
+                  <div className="text-right">เที่ยว</div>
+                  {isMotorLane ? (
+                    <div className="text-right col-span-2">Motor</div>
+                  ) : (
+                    <>
+                      <div className="text-right">TD</div>
+                      <div className="text-right">TB</div>
+                    </>
+                  )}
+                  <div className="text-right">รวม</div>
+                  <div className="text-center">สถานะ</div>
+                  <div className="text-right">จัดการ</div>
+                </div>
 
-                    <div className="grid grid-cols-3 gap-1.5 rounded-lg bg-slate-50 px-2 py-2 text-center tabular-nums">
-                      <div>
-                        <div className="text-[10px] text-slate-500">เที่ยว</div>
-                        <div className="text-sm font-extrabold text-slate-900">
-                          {item.tripCount}
+                <ul className="divide-y divide-slate-100">
+                  {showUnspecifiedMotorRow && unspecifiedMotorSummary && (
+                    <li className="border-l-4 border-l-teal-500 bg-teal-50/30">
+                      <div className="grid grid-cols-[48px_minmax(140px,1.4fr)_minmax(120px,1fr)_56px_repeat(2,64px)_72px_88px_108px] items-center gap-2 px-4 py-3 sm:px-5 tabular-nums">
+                        <div className="text-center text-xs font-bold text-teal-700">
+                          —
+                        </div>
+                        <div className="text-sm font-extrabold text-teal-900">
+                          ไม่ระบุรถ
+                        </div>
+                        <div className="text-xs font-semibold text-teal-800">
+                          Motor / ไม่ผูกทะเบียน
+                        </div>
+                        <div className="text-right text-sm font-extrabold text-slate-900">
+                          {unspecifiedMotorSummary.tripCount}
+                        </div>
+                        <div className="col-span-2 text-right text-sm font-extrabold text-teal-700">
+                          {unspecifiedMotorSummary.motorDelivered.toLocaleString()}
+                        </div>
+                        <div className="text-right text-sm font-extrabold text-slate-900">
+                          {unspecifiedMotorSummary.totalDelivered.toLocaleString()}
+                        </div>
+                        <div className="flex justify-center">
+                          <StatusBadge
+                            status={unspecifiedMotorSummary.status}
+                            size="sm"
+                          />
+                        </div>
+                        <div className="flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => handlePickTruckForNewTrip(null)}
+                            className="inline-flex items-center gap-1 rounded-lg bg-teal-50 border border-teal-200 px-2.5 py-1 text-xs font-bold text-teal-800 hover:bg-teal-100 cursor-pointer"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                            <span>เพิ่มเที่ยว</span>
+                          </button>
                         </div>
                       </div>
-                      <div>
-                        <div className="text-[10px] text-slate-500">TD</div>
-                        <div className="text-sm font-extrabold text-indigo-700">
-                          {item.tdDelivered}
-                        </div>
-                      </div>
-                      <div>
-                        <div className="text-[10px] text-slate-500">TB</div>
-                        <div className="text-sm font-extrabold text-cyan-700">
-                          {item.tbDelivered}
-                        </div>
-                      </div>
-                    </div>
+                      {unspecifiedMotorTrips.length > 0 && (
+                        <ul className="border-t border-teal-100/80 bg-white/70 px-4 py-2 sm:px-5 space-y-1.5">
+                          {unspecifiedMotorTrips.map((trip) => {
+                            const isBusy = busyTripId === trip.id;
+                            return (
+                              <li
+                                key={trip.id}
+                                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-2"
+                              >
+                                <div className="flex flex-wrap items-center gap-2 text-xs">
+                                  <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-md bg-slate-900 px-1.5 font-extrabold text-white tabular-nums">
+                                    #{trip.tripNumber}
+                                  </span>
+                                  <span className="font-bold tabular-nums text-teal-800">
+                                    Motor {trip.motorQty.toLocaleString()} ชิ้น
+                                  </span>
+                                  <StatusBadge
+                                    status={trip.status}
+                                    size="sm"
+                                    interactive
+                                    onClick={() => {
+                                      if (!isBusy)
+                                        void handleQuickCycleTripStatus(trip);
+                                    }}
+                                    title="คลิกเพื่อเปลี่ยนสถานะเที่ยว"
+                                  />
+                                </div>
+                                <div className="flex items-center gap-1.5">
+                                  {confirmDeleteId === trip.id ? (
+                                    <>
+                                      <button
+                                        type="button"
+                                        disabled={isBusy}
+                                        onClick={() => void handleDeleteTrip(trip)}
+                                        className="rounded-md bg-rose-600 px-2 py-1 text-[11px] font-bold text-white hover:bg-rose-700 cursor-pointer"
+                                      >
+                                        ยืนยันลบ
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setConfirmDeleteId(null)}
+                                        className="rounded-md border border-slate-300 px-2 py-1 text-[11px] font-semibold text-slate-600 cursor-pointer"
+                                      >
+                                        ยกเลิก
+                                      </button>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <button
+                                        type="button"
+                                        onClick={() => setEditingTrip(trip)}
+                                        className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                                      >
+                                        <Edit3 className="h-3.5 w-3.5" />
+                                        แก้ไข
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setConfirmDeleteId(trip.id)
+                                        }
+                                        className="inline-flex items-center gap-1 rounded-md border border-rose-200 px-2 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 cursor-pointer"
+                                      >
+                                        <Trash2 className="h-3.5 w-3.5" />
+                                        ลบ
+                                      </button>
+                                    </>
+                                  )}
+                                </div>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                    </li>
+                  )}
 
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-slate-700 tabular-nums">
-                        รวม {item.totalDelivered.toLocaleString()} ชิ้น
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handlePickTruckForNewTrip(truck.id)}
-                        className="inline-flex items-center gap-1 rounded-lg bg-blue-50 border border-blue-200 px-2.5 py-1 text-xs font-bold text-blue-700 hover:bg-blue-100 cursor-pointer"
+                  {filteredTrucks.map((item) => {
+                    const { truck } = item;
+                    const borderAccent =
+                      item.status === "completed"
+                        ? "border-l-emerald-500"
+                        : item.status === "in_progress"
+                          ? "border-l-amber-500"
+                          : "border-l-rose-400";
+                    const truckTrips = trips.filter((t) => t.truckId === truck.id);
+                    return (
+                      <li
+                        key={truck.id}
+                        className={`border-l-4 ${borderAccent} hover:bg-slate-50/70`}
                       >
-                        <Plus className="h-3.5 w-3.5" />
-                        <span>เพิ่มเที่ยว</span>
-                      </button>
-                    </div>
+                        <div className="grid grid-cols-[48px_minmax(140px,1.4fr)_minmax(120px,1fr)_56px_repeat(2,64px)_72px_88px_108px] items-center gap-2 px-4 py-3 sm:px-5 tabular-nums">
+                          <div className="text-center text-xs font-bold text-slate-400">
+                            #{truck.displayOrder}
+                          </div>
+                          <div className="text-sm font-extrabold text-slate-900">
+                            {truck.licensePlate}
+                          </div>
+                          <div className="text-xs font-semibold text-slate-600">
+                            {truck.driverName}
+                          </div>
+                          <div className="text-right text-sm font-extrabold text-slate-900">
+                            {item.tripCount}
+                          </div>
+                          {isMotorLane ? (
+                            <div className="col-span-2 text-right text-sm font-extrabold text-teal-700">
+                              {item.motorDelivered.toLocaleString()}
+                            </div>
+                          ) : (
+                            <>
+                              <div className="text-right text-sm font-extrabold text-indigo-700">
+                                {item.tdDelivered.toLocaleString()}
+                              </div>
+                              <div className="text-right text-sm font-extrabold text-cyan-700">
+                                {item.tbDelivered.toLocaleString()}
+                              </div>
+                            </>
+                          )}
+                          <div className="text-right text-sm font-extrabold text-slate-900">
+                            {item.totalDelivered.toLocaleString()}
+                          </div>
+                          <div className="flex justify-center">
+                            <StatusBadge status={item.status} size="sm" />
+                          </div>
+                          <div className="flex justify-end">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handlePickTruckForNewTrip(truck.id)
+                              }
+                              className="inline-flex items-center gap-1 rounded-lg bg-blue-50 border border-blue-200 px-2.5 py-1 text-xs font-bold text-blue-700 hover:bg-blue-100 cursor-pointer"
+                            >
+                              <Plus className="h-3.5 w-3.5" />
+                              <span>เพิ่มเที่ยว</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        {isMotorLane && truckTrips.length > 0 && (
+                          <ul className="border-t border-slate-100 bg-slate-50/40 px-4 py-2 sm:px-5 space-y-1.5">
+                            {truckTrips.map((trip) => {
+                              const isBusy = busyTripId === trip.id;
+                              return (
+                                <li
+                                  key={trip.id}
+                                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-2"
+                                >
+                                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                                    <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-md bg-slate-900 px-1.5 font-extrabold text-white tabular-nums">
+                                      #{trip.tripNumber}
+                                    </span>
+                                    <span className="font-bold tabular-nums text-teal-800">
+                                      Motor {trip.motorQty.toLocaleString()} ชิ้น
+                                    </span>
+                                    <StatusBadge
+                                      status={trip.status}
+                                      size="sm"
+                                      interactive
+                                      onClick={() => {
+                                        if (!isBusy)
+                                          void handleQuickCycleTripStatus(trip);
+                                      }}
+                                      title="คลิกเพื่อเปลี่ยนสถานะเที่ยว"
+                                    />
+                                  </div>
+                                  <div className="flex items-center gap-1.5">
+                                    {confirmDeleteId === trip.id ? (
+                                      <>
+                                        <button
+                                          type="button"
+                                          disabled={isBusy}
+                                          onClick={() =>
+                                            void handleDeleteTrip(trip)
+                                          }
+                                          className="rounded-md bg-rose-600 px-2 py-1 text-[11px] font-bold text-white hover:bg-rose-700 cursor-pointer"
+                                        >
+                                          ยืนยันลบ
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setConfirmDeleteId(null)
+                                          }
+                                          className="rounded-md border border-slate-300 px-2 py-1 text-[11px] font-semibold text-slate-600 cursor-pointer"
+                                        >
+                                          ยกเลิก
+                                        </button>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <button
+                                          type="button"
+                                          onClick={() => setEditingTrip(trip)}
+                                          className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                                        >
+                                          <Edit3 className="h-3.5 w-3.5" />
+                                          แก้ไข
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setConfirmDeleteId(trip.id)
+                                          }
+                                          className="inline-flex items-center gap-1 rounded-md border border-rose-200 px-2 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 cursor-pointer"
+                                        >
+                                          <Trash2 className="h-3.5 w-3.5" />
+                                          ลบ
+                                        </button>
+                                      </>
+                                    )}
+                                  </div>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+
+                {filteredTrucks.length === 0 && !showUnspecifiedMotorRow && (
+                  <div className="px-6 py-10 text-center text-sm text-slate-500">
+                    ไม่พบรถในตัวกรองนี้
                   </div>
-                );
-              })}
+                )}
+              </div>
             </div>
           </section>
 
