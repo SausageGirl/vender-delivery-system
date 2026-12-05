@@ -488,9 +488,10 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
     return summary.truckSummaries.filter((t) => t.status === truckFilter);
   }, [summary.truckSummaries, truckFilter]);
 
+  // Trip numbers are per lane (tub_drum / motor), matching durable DB allocation.
   const nextTripNumber =
-    data.trips.length > 0
-      ? Math.max(...data.trips.map((t) => t.tripNumber)) + 1
+    trips.length > 0
+      ? Math.max(...trips.map((t) => t.tripNumber)) + 1
       : 1;
 
   const remainingToDeliverNow = Math.max(0, -summary.totalGap);

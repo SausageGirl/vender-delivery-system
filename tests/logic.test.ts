@@ -680,6 +680,19 @@ test("trip.lane isolates Tub/Drum vs Motor summaries even when qty could confuse
     departureTime: "08:00",
   });
   assert.equal(tub.data.trips[0].lane, "tub_drum");
+  assert.equal(tub.data.trips[0].tripNumber, 1);
+
+  // Second tub trip advances tub sequence only
+  const tub2 = await createTrip({
+    date,
+    truckId: 2,
+    lane: "tub_drum",
+    tdQty: 36,
+    tbQty: 36,
+    motorQty: 0,
+    departureTime: "08:30",
+  });
+  assert.equal(tub2.data.trips[1].tripNumber, 2);
 
   const motor = await createTrip({
     date,
@@ -690,33 +703,54 @@ test("trip.lane isolates Tub/Drum vs Motor summaries even when qty could confuse
     motorQty: 320,
     departureTime: "09:00",
   });
-  assert.equal(motor.data.trips.length, 2);
-  assert.equal(motor.data.trips[1].lane, "motor");
+  assert.equal(motor.data.trips.length, 3);
+  const motorTrip = motor.data.trips.find((t) => t.lane === "motor");
+  assert.ok(motorTrip);
+  assert.equal(motorTrip.lane, "motor");
+  // Motor sequence starts at 1 even though Tub already has เที่ยวที่ 2
+  assert.equal(motorTrip.tripNumber, 1);
 
   // Motor tab must not inherit Tub trip count/list/KPIs
   const motorView = scopeDailyData(motor.data, "motor");
   assert.equal(motorView.trips.length, 1);
+  assert.equal(motorView.trips[0].tripNumber, 1);
   assert.equal(motorView.summary.totalTrips, 1);
   assert.equal(motorView.summary.tdDelivered, 0);
   assert.equal(motorView.summary.motorDelivered, 320);
   assert.equal(motorView.summary.truckStatusCounts.total, 3);
 
   const tubView = scopeDailyData(motor.data, "tub");
-  assert.equal(tubView.trips.length, 1);
-  assert.equal(tubView.summary.totalTrips, 1);
-  assert.equal(tubView.summary.tdDelivered, 72);
+  assert.equal(tubView.trips.length, 2);
+  assert.equal(tubView.trips[0].tripNumber, 1);
+  assert.equal(tubView.trips[1].tripNumber, 2);
+  assert.equal(tubView.summary.totalTrips, 2);
+  assert.equal(tubView.summary.tdDelivered, 108);
   assert.equal(tubView.summary.motorDelivered, 0);
   assert.equal(tubView.summary.truckStatusCounts.total, 11);
 
-  const tubCsv = buildDailyCsv(motor.data, "tub");
+  // Deleting a tub trip must not renumber the motor sequence
+  const afterTubDel = await deleteTrip(tub.createdTripId);
+  const motorAfterTubDel = afterTubDel.trips.find((t) => t.lane === "motor");
+  assert.equal(motorAfterTubDel?.tripNumber, 1);
+  assert.equal(
+    afterTubDel.trips.filter((t) => t.lane === "tub_drum").length,
+    1,
+  );
+  assert.equal(
+    afterTubDel.trips.find((t) => t.lane === "tub_drum")?.tripNumber,
+    1,
+  );
+
+  const latest = await getDailyData(date);
+  const tubCsv = buildDailyCsv(latest, "tub");
   assert.ok(tubCsv.includes("Tub / Drum"));
   assert.ok(!tubCsv.includes("320"));
-  assert.ok(tubCsv.includes("72"));
+  assert.ok(tubCsv.includes("36"));
 
-  const motorCsv = buildDailyCsv(motor.data, "motor");
+  const motorCsv = buildDailyCsv(latest, "motor");
   assert.ok(motorCsv.includes("Motor"));
   assert.ok(motorCsv.includes("320"));
-  assert.ok(!motorCsv.includes(",72,"));
+  assert.ok(motorCsv.includes("\n1,")); // Motor เที่ยวที่ 1
 });
 
 test("export filenames format Asia/Bangkok HHmm (UTC+7) including midnight rollover", () => {

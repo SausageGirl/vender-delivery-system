@@ -427,13 +427,14 @@ export async function createTrip(input: {
     const statsRows = await query<{ cnt: string | number; max_num: string | number }>(
       `SELECT COUNT(*) AS cnt, COALESCE(MAX(trip_number), 0) AS max_num
        FROM delivery_trips
-       WHERE delivery_date = $1`,
-      [dateStr],
+       WHERE delivery_date = $1
+         AND COALESCE(lane, 'tub_drum') = $2`,
+      [dateStr, tripLane],
     );
     const currentCount = Number(statsRows[0]?.cnt ?? 0);
     if (currentCount >= MAX_TRIPS_PER_DAY) {
       throw new DomainError(
-        `ไม่สามารถบันทึกเกิน ${MAX_TRIPS_PER_DAY} เที่ยวต่อวันได้`,
+        `ไม่สามารถบันทึกเกิน ${MAX_TRIPS_PER_DAY} เที่ยวต่อวันต่อเลนได้`,
         400,
       );
     }
@@ -618,8 +619,13 @@ export async function deleteTrip(tripId: number): Promise<DailyDataResponse> {
   }
 
   return withTransaction(async (query) => {
-    const existingRows = await query<{ id: number; delivery_date: string }>(
-      "SELECT id, delivery_date FROM delivery_trips WHERE id = $1",
+    const existingRows = await query<{
+      id: number;
+      delivery_date: string;
+      lane: string;
+    }>(
+      `SELECT id, delivery_date, COALESCE(lane, 'tub_drum') AS lane
+       FROM delivery_trips WHERE id = $1`,
       [tripId],
     );
     const existing = existingRows[0];
@@ -629,12 +635,14 @@ export async function deleteTrip(tripId: number): Promise<DailyDataResponse> {
 
     await query("DELETE FROM delivery_trips WHERE id = $1", [tripId]);
 
+    // Renumber only within the same date + lane sequence.
     const remaining = await query<{ id: number }>(
       `SELECT id
        FROM delivery_trips
        WHERE delivery_date = $1
+         AND COALESCE(lane, 'tub_drum') = $2
        ORDER BY trip_number ASC, id ASC`,
-      [existing.delivery_date],
+      [existing.delivery_date, existing.lane],
     );
     for (let i = 0; i < remaining.length; i += 1) {
       await query(
