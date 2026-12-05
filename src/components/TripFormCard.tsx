@@ -162,12 +162,21 @@ export function TripFormCard({
     }
   };
 
+  const submitLabel = submitting
+    ? "กำลังบันทึก..."
+    : `บันทึกเที่ยวที่ ${nextTripNumber}`;
+  const submitClass = `flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-sm font-bold text-white shadow-md transition-colors disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer ${
+    isMotor
+      ? "bg-teal-600 hover:bg-teal-700"
+      : "bg-blue-600 hover:bg-blue-700"
+  }`;
+
   return (
     <section
       id="trip-entry-card"
-      className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden"
+      className="rounded-2xl border border-slate-200 bg-white shadow-xs"
     >
-      <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50/80 px-4 py-3 sm:px-5">
+      <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50/80 px-4 py-3 sm:px-5 rounded-t-2xl">
         <div className="flex items-center gap-2.5">
           <div
             className={`flex h-8 w-8 items-center justify-center rounded-lg text-white ${
@@ -199,7 +208,11 @@ export function TripFormCard({
         </span>
       </div>
 
-      <form onSubmit={handleSubmit} className="p-4 sm:p-5 space-y-4">
+      <form
+        id="trip-entry-form"
+        onSubmit={handleSubmit}
+        className="p-4 sm:p-5 space-y-4 pb-4 sm:pb-5"
+      >
         <div>
           <label
             htmlFor="truck-select"
@@ -232,7 +245,7 @@ export function TripFormCard({
             ))}
           </select>
 
-          <div className="mt-2 flex flex-wrap gap-1.5">
+          <div className="mt-2 flex max-h-28 flex-wrap gap-1.5 overflow-y-auto overscroll-contain sm:max-h-none">
             {isMotor && (
               <button
                 type="button"
@@ -468,6 +481,17 @@ export function TripFormCard({
           </div>
         </div>
 
+        {/* Primary save — placed above status/time so it is never “below the fold” */}
+        <button
+          type="submit"
+          data-testid="trip-submit-primary"
+          disabled={submitting || invalidNumbers}
+          className={submitClass}
+        >
+          <PlusCircle className="h-4 w-4" />
+          <span>{submitLabel}</span>
+        </button>
+
         <div>
           <span className="block text-xs font-bold text-slate-700 mb-1.5">
             สถานะเที่ยวรถ
@@ -550,21 +574,15 @@ export function TripFormCard({
           </div>
         )}
 
+        {/* Footer save — second chance after status / time / note */}
         <button
           type="submit"
+          data-testid="trip-submit-footer"
           disabled={submitting || invalidNumbers}
-          className={`flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold text-white shadow-xs transition-colors disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer ${
-            isMotor
-              ? "bg-teal-600 hover:bg-teal-700"
-              : "bg-blue-600 hover:bg-blue-700"
-          }`}
+          className={submitClass}
         >
           <PlusCircle className="h-4 w-4" />
-          <span>
-            {submitting
-              ? "กำลังบันทึก..."
-              : `บันทึกเที่ยวที่ ${nextTripNumber}`}
-          </span>
+          <span>{submitLabel}</span>
         </button>
       </form>
     </section>

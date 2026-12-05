@@ -283,10 +283,11 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
       if (!res.ok) throw new Error(result.error || "บันทึกเที่ยวส่งไม่สำเร็จ");
       const nextData = result.data as DailyDataResponse;
       applyServerData(nextData, false);
-      const created = nextData.trips[nextData.trips.length - 1];
+      const createdId = Number(result.createdTripId);
+      const created = nextData.trips.find((t) => t.id === createdId);
       showToast(
         "success",
-        `บันทึกเที่ยวที่ ${created?.tripNumber ?? nextData.trips.length} เรียบร้อยแล้ว`,
+        `บันทึกเที่ยวที่ ${created?.tripNumber ?? nextTripNumber} เรียบร้อยแล้ว`,
       );
       return true;
     } catch (err) {
@@ -488,11 +489,12 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
     return summary.truckSummaries.filter((t) => t.status === truckFilter);
   }, [summary.truckSummaries, truckFilter]);
 
-  // Trip numbers are per lane (tub_drum / motor), matching durable DB allocation.
+  // Trip numbers are per lane only — never use the other tab's sequence.
+  const laneTripNumbers = trips
+    .filter((t) => t.lane === uiLaneToTripLane(activeLane))
+    .map((t) => t.tripNumber);
   const nextTripNumber =
-    trips.length > 0
-      ? Math.max(...trips.map((t) => t.tripNumber)) + 1
-      : 1;
+    laneTripNumbers.length > 0 ? Math.max(...laneTripNumbers) + 1 : 1;
 
   const remainingToDeliverNow = Math.max(0, -summary.totalGap);
 
