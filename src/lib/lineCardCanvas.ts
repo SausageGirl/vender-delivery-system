@@ -291,7 +291,7 @@ export async function renderLineSummaryCanvas(
   ctx.textAlign = "left";
   ctx.textBaseline = "top";
   ctx.fillText(
-    `สรุปยอด ${laneLabel(lane)} (Gap = Stock + ส่งแล้ว − NG − Plan)`,
+    `สรุปยอด ${laneLabel(lane)} (ต้องส่งเพิ่ม = Plan − Stock − NG · Gap = Stock + ส่งแล้ว − NG − Plan)`,
     pad,
     tableY,
   );

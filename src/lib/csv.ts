@@ -72,7 +72,7 @@ export function buildDailyCsv(
       { v: "Total Plan (ชิ้น)" },
       { v: isMotor ? "Begin stock (ชิ้น)" : "Stock LG (ชิ้น)" },
       { v: "NG งานเสีย (ชิ้น)" },
-      { v: "ต้องส่งเพิ่ม (Plan - Stock + NG)" },
+      { v: "ต้องส่งเพิ่ม (Plan - Stock - NG)" },
       { v: "ส่งแล้วจำนวน (ชิ้น)" },
       { v: "Gap (Stock + ส่งแล้ว - NG - Plan)" },
       { v: "ความคืบหน้า (%)" },

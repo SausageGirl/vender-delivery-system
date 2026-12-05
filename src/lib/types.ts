@@ -82,6 +82,7 @@ export interface DailySummary {
   tbNg: number;
   motorNg: number;
   totalNg: number;
+  /** ต้องส่งเพิ่ม: max(0, Total Plan − Stock LG − NG) */
   tdNetToDeliver: number;
   tbNetToDeliver: number;
   motorNetToDeliver: number;
@@ -90,7 +91,7 @@ export interface DailySummary {
   tbDelivered: number;
   motorDelivered: number;
   totalDelivered: number;
-  /** Signed Excel-style Gap: Stock LG + Delivered - NG - Total Plan */
+  /** Signed Gap: Stock LG + Delivered − NG − Total Plan */
   tdGap: number;
   tbGap: number;
   motorGap: number;
