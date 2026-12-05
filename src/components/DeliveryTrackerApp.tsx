@@ -789,11 +789,6 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                 <BarChart3 className="h-3.5 w-3.5" />
                 สรุป / Summary
               </button>
-              <p className="text-[11px] font-semibold text-slate-500 ml-1">
-                {isSummaryTab
-                  ? "กราฟสถานะทั้งสองเลน · CSV / พิมพ์ / LINE ใช้แท็บ Tub หรือ Motor"
-                  : "KPI / Plan / เที่ยว / ฟลีท แยกตามแท็บ · CSV / พิมพ์ / LINE จากแท็บที่เปิด"}
-              </p>
             </div>
           </section>
 
