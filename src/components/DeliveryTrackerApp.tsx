@@ -496,8 +496,6 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
   const nextTripNumber =
     laneTripNumbers.length > 0 ? Math.max(...laneTripNumbers) + 1 : 1;
 
-  const remainingToDeliverNow = Math.max(0, -summary.totalGap);
-
   return (
     <>
       <div className="no-print min-h-screen pb-12">
@@ -837,7 +835,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                 <p className="text-xs text-slate-500">
                   สูตรคำนวณ:{" "}
                   <span className="font-semibold text-slate-700">
-                    ต้องส่งเพิ่ม = Total Plan − {stockLabel} + NG
+                    ต้องส่งเพิ่ม = Total Plan − {stockLabel} − NG
                   </span>{" "}
                   •{" "}
                   <span className="font-semibold text-slate-700">
@@ -1290,13 +1288,13 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
 
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
                 <p className="text-xs text-slate-600 tabular-nums">
-                  ต้องส่งเพิ่มสุทธิ (Plan − Stock LG + NG):{" "}
+                  ต้องส่งเพิ่มสุทธิ (Plan − {stockLabel} − NG):{" "}
                   <span className="font-bold text-slate-900">
                     {summary.totalNetToDeliver.toLocaleString()} ชิ้น
                   </span>{" "}
-                  • คงเหลือต้องส่งอีก{" "}
+                  • Gap คงเหลือ{" "}
                   <span className="font-bold text-blue-700">
-                    {remainingToDeliverNow.toLocaleString()} ชิ้น
+                    {formatSignedGap(summary.totalGap)} ชิ้น
                   </span>
                 </p>
                 <button
