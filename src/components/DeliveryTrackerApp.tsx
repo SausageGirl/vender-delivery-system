@@ -794,7 +794,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
               <p className="text-xs font-bold text-amber-800">
                 {isMotorLane
                   ? "ต้องส่งเพิ่ม"
-                  : "ต้องส่งเพิ่มสุทธิ (Plan-Stock LG-NG)"}
+                  : "ต้องส่งเพิ่มสุทธิ (Plan-Stock LG+NG)"}
               </p>
               <p className="mt-2 text-2xl sm:text-3xl font-extrabold tabular-nums text-amber-900">
                 {summary.totalNetToDeliver.toLocaleString()}
@@ -862,8 +862,8 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                   สูตรคำนวณ:{" "}
                   <span className="font-semibold text-slate-700">
                     {isMotorLane
-                      ? `ต้องส่งเพิ่ม = Total Plan − ${stockLabel} − NG`
-                      : "ต้องส่งเพิ่มสุทธิ (Plan-Stock LG-NG)"}
+                      ? `ต้องส่งเพิ่ม = Total Plan − ${stockLabel} + NG`
+                      : "ต้องส่งเพิ่มสุทธิ (Plan-Stock LG+NG)"}
                   </span>{" "}
                   •{" "}
                   <span className="font-semibold text-slate-700">
@@ -894,7 +894,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                       <th className="pb-2.5 text-right">
                         {isMotorLane
                           ? "ต้องส่งเพิ่ม"
-                          : "ต้องส่งเพิ่มสุทธิ (Plan-Stock LG-NG)"}
+                          : "ต้องส่งเพิ่มสุทธิ (Plan-Stock LG+NG)"}
                       </th>
                       <th className="pb-2.5 text-right">ส่งแล้วจำนวน</th>
                       <th className="pb-2.5 text-right">Gap</th>
@@ -1321,8 +1321,8 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
                 <p className="text-xs text-slate-600 tabular-nums">
                   {isMotorLane
-                    ? `ต้องส่งเพิ่ม (Plan − ${stockLabel} − NG): `
-                    : "ต้องส่งเพิ่มสุทธิ (Plan-Stock LG-NG): "}
+                    ? `ต้องส่งเพิ่ม (Plan − ${stockLabel} + NG): `
+                    : "ต้องส่งเพิ่มสุทธิ (Plan-Stock LG+NG): "}
                   <span className="font-bold text-slate-900">
                     {summary.totalNetToDeliver.toLocaleString()} ชิ้น
                   </span>{" "}

@@ -82,7 +82,7 @@ export interface DailySummary {
   tbNg: number;
   motorNg: number;
   totalNg: number;
-  /** ต้องส่งเพิ่ม: max(0, Total Plan − Stock LG − NG) */
+  /** ต้องส่งเพิ่ม: max(0, Total Plan − Stock LG + NG) */
   tdNetToDeliver: number;
   tbNetToDeliver: number;
   motorNetToDeliver: number;

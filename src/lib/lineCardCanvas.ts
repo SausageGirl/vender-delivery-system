@@ -229,7 +229,7 @@ export async function renderLineSummaryCanvas(
     {
       label: isMotor
         ? "ต้องส่งเพิ่ม"
-        : "ต้องส่งเพิ่มสุทธิ (Plan-Stock LG-NG)",
+        : "ต้องส่งเพิ่มสุทธิ (Plan-Stock LG+NG)",
       value: formatNum(summary.totalNetToDeliver),
       color: "#b45309",
       bg: "#fffbeb",
@@ -266,10 +266,10 @@ export async function renderLineSummaryCanvas(
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
     // Long Tub Needed label: wrap formula onto a second line inside the KPI chip.
-    if (k.label.includes("(Plan-Stock LG-NG)")) {
+    if (k.label.includes("(Plan-Stock LG+NG)")) {
       ctx.fillText("ต้องส่งเพิ่มสุทธิ", x + 7, kpiY + 8);
       ctx.font = `700 9px ${FONT_STACK}`;
-      ctx.fillText("(Plan-Stock LG-NG)", x + 7, kpiY + 22);
+      ctx.fillText("(Plan-Stock LG+NG)", x + 7, kpiY + 22);
     } else {
       ctx.fillText(k.label, x + 7, kpiY + 10);
     }
@@ -301,8 +301,8 @@ export async function renderLineSummaryCanvas(
   ctx.textBaseline = "top";
   ctx.fillText(
     isMotor
-      ? `สรุปยอด ${laneLabel(lane)} (ต้องส่งเพิ่ม = Plan − Stock − NG · Gap = Stock + ส่งแล้ว − NG − Plan)`
-      : `สรุปยอด ${laneLabel(lane)} (ต้องส่งเพิ่มสุทธิ (Plan-Stock LG-NG) · Gap = Stock + ส่งแล้ว − NG − Plan)`,
+      ? `สรุปยอด ${laneLabel(lane)} (ต้องส่งเพิ่ม = Plan − Stock LG + NG · Gap = Stock LG + ส่งแล้ว − NG − Plan)`
+      : `สรุปยอด ${laneLabel(lane)} (ต้องส่งเพิ่มสุทธิ (Plan-Stock LG+NG) · Gap = Stock LG + ส่งแล้ว − NG − Plan)`,
     pad,
     tableY,
   );

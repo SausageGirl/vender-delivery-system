@@ -392,10 +392,10 @@ export function computeDailySummary(
   const motorNg = plan.motorNg;
   const totalNg = tdNg + tbNg + motorNg;
 
-  // ต้องส่งเพิ่ม = max(0, Total Plan − Stock LG − NG)
-  const tdNetToDeliver = Math.max(0, tdPlan - tdStockLg - tdNg);
-  const tbNetToDeliver = Math.max(0, tbPlan - tbStockLg - tbNg);
-  const motorNetToDeliver = Math.max(0, motorPlan - motorStockLg - motorNg);
+  // ต้องส่งเพิ่ม = max(0, Total Plan − Stock LG + NG)
+  const tdNetToDeliver = Math.max(0, tdPlan - tdStockLg + tdNg);
+  const tbNetToDeliver = Math.max(0, tbPlan - tbStockLg + tbNg);
+  const motorNetToDeliver = Math.max(0, motorPlan - motorStockLg + motorNg);
   const totalNetToDeliver = tdNetToDeliver + tbNetToDeliver + motorNetToDeliver;
 
   let tdDelivered = 0;
