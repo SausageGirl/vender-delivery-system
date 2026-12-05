@@ -25,7 +25,7 @@ export interface DailyPlan {
   tbNg: number;
   /** Motor New Motech Total Plan */
   motorPlan: number;
-  /** Motor Begin stock (Stock LG equivalent) */
+  /** Motor Stock LG (carryover) */
   motorStockLg: number;
   motorNg: number;
   updatedAt: string | null;

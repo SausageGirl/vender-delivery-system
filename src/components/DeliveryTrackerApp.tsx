@@ -222,7 +222,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
     ) {
       showToast(
         "error",
-        "กรุณากรอก Plan, Stock LG / Begin stock และ NG เป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป",
+        "กรุณากรอก Plan, Stock LG และ NG เป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป",
       );
       return;
     }
@@ -248,7 +248,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
       const payload = await res.json();
       if (!res.ok) throw new Error(payload.error || "บันทึกแผนไม่สำเร็จ");
       applyServerData(payload as DailyDataResponse, true);
-      showToast("success", "บันทึก Plan / Stock LG / Begin stock / NG เรียบร้อยแล้ว");
+      showToast("success", "บันทึก Plan / Stock LG / NG เรียบร้อยแล้ว");
     } catch (err) {
       showToast(
         "error",
@@ -483,7 +483,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
   );
   const { summary, trips, trucks } = scoped;
   const isMotorLane = activeLane === "motor";
-  const stockLabel = isMotorLane ? "Begin stock" : "Stock LG";
+  const stockLabel = "Stock LG";
 
   const unspecifiedMotorTrips = useMemo(
     () => (isMotorLane ? trips.filter((t) => t.truckId === null) : []),
@@ -766,12 +766,6 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                 {summary.totalPlan.toLocaleString()}
                 <span className="ml-1 text-xs font-semibold text-slate-500">ชิ้น</span>
               </p>
-              {!isMotorLane && (
-                <p className="mt-1.5 text-[11px] text-slate-500 tabular-nums">
-                  TD {summary.tdPlan.toLocaleString()} • TB{" "}
-                  {summary.tbPlan.toLocaleString()}
-                </p>
-              )}
             </div>
 
             <div className="rounded-2xl border border-violet-200 bg-gradient-to-br from-violet-50/80 to-white p-4 shadow-xs">
@@ -783,7 +777,6 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                 {summary.totalStockLg.toLocaleString()}
                 <span className="ml-1 text-xs font-semibold text-violet-500">ชิ้น</span>
               </p>
-              <p className="mt-1.5 text-[11px] text-slate-600">ของเหลือวันก่อน</p>
             </div>
 
             <div className="rounded-2xl border border-orange-200 bg-gradient-to-br from-orange-50/80 to-white p-4 shadow-xs">
@@ -1179,7 +1172,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                       <td className="py-3 text-right">
                         <input
                           id="motor-stock-input"
-                          aria-label="Begin stock / Stock LG Motor"
+                          aria-label="Stock LG Motor"
                           type="number"
                           min={0}
                           max={100000}

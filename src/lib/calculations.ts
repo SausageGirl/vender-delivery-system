@@ -248,7 +248,7 @@ export function validatePlanQuantities(
     { label: "NG งานเสีย (TD)", value: tdNg },
     { label: "NG งานเสีย (TB)", value: tbNg },
     { label: "แผน Motor", value: motorPlan },
-    { label: "Begin stock / Stock LG (Motor)", value: motorStockLg },
+    { label: "Stock LG (Motor)", value: motorStockLg },
     { label: "NG งานเสีย (Motor)", value: motorNg },
   ];
   for (const field of fields) {

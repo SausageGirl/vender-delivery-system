@@ -19,7 +19,7 @@ interface PrintReportProps {
 export function PrintReport({ data, lane }: PrintReportProps) {
   const { date, summary, trips } = data;
   const isMotor = lane === "motor";
-  const stockLabel = isMotor ? "Begin stock" : "Stock LG";
+  const stockLabel = "Stock LG";
 
   return (
     <div className="print-only hidden bg-white text-slate-900 p-2">

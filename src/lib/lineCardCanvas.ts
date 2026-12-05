@@ -165,7 +165,7 @@ export async function renderLineSummaryCanvas(
   ctx.fillStyle = "#94a3b8";
   ctx.font = `500 12px ${FONT_STACK}`;
   ctx.fillText(
-    `วันที่ (ISO): ${date} • ${isMotor ? "Begin stock" : "Stock LG"} และหัก NG`,
+    `วันที่ (ISO): ${date} • Stock LG และหัก NG`,
     pad + 4,
     110,
   );
@@ -213,7 +213,7 @@ export async function renderLineSummaryCanvas(
       border: "#e2e8f0",
     },
     {
-      label: isMotor ? "Begin stock" : "Stock LG",
+      label: "Stock LG",
       value: formatNum(summary.totalStockLg),
       color: "#6d28d9",
       bg: "#f5f3ff",
