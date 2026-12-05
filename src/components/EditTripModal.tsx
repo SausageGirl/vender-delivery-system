@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { AlertTriangle, Save, X } from "lucide-react";
-import { formatCarts, pcsToCarts } from "@/lib/calculations";
-import { MOTOR_PCS_PER_CART, PARTS, STATUS_META } from "@/lib/constants";
+import { PARTS, STATUS_META } from "@/lib/constants";
+import { isMotorTrip } from "@/lib/lanes";
 import type { DeliveryStatus, DeliveryTrip, Truck } from "@/lib/types";
 
 interface EditTripModalProps {
@@ -57,16 +57,29 @@ export function EditTripModal({
 
   if (!trip) return null;
 
-  const tdQty = tdInput === "" ? 0 : Number.parseInt(tdInput, 10);
-  const tbQty = tbInput === "" ? 0 : Number.parseInt(tbInput, 10);
-  const motorQty = motorInput === "" ? 0 : Number.parseInt(motorInput, 10);
-  const isInvalidNum =
-    Number.isNaN(tdQty) ||
-    Number.isNaN(tbQty) ||
-    Number.isNaN(motorQty) ||
-    tdQty < 0 ||
-    tbQty < 0 ||
-    motorQty < 0;
+  const isMotor = isMotorTrip(trip);
+  const laneTrucks = trucks.filter((t) =>
+    isMotor ? t.lane === "motor" : t.lane === "tub",
+  );
+
+  const tdQty = isMotor
+    ? 0
+    : tdInput === ""
+      ? 0
+      : Number.parseInt(tdInput, 10);
+  const tbQty = isMotor
+    ? 0
+    : tbInput === ""
+      ? 0
+      : Number.parseInt(tbInput, 10);
+  const motorQty = isMotor
+    ? motorInput === ""
+      ? 0
+      : Number.parseInt(motorInput, 10)
+    : 0;
+  const isInvalidNum = isMotor
+    ? Number.isNaN(motorQty) || motorQty < 0
+    : Number.isNaN(tdQty) || Number.isNaN(tbQty) || tdQty < 0 || tbQty < 0;
   const total = isInvalidNum ? 0 : tdQty + tbQty + motorQty;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -75,8 +88,12 @@ export function EditTripModal({
       setLocalError("กรุณากรอกจำนวนเป็นตัวเลขจำนวนเต็มตั้งแต่ 0 ขึ้นไป");
       return;
     }
-    if (tdQty + tbQty > 0 && truckId === null) {
-      setLocalError("เที่ยวที่มี TD/TB ต้องเลือกรถขนส่ง");
+    if (!isMotor && tdQty + tbQty > 0 && truckId === null) {
+      setLocalError("เที่ยว Tub/Drum ต้องเลือกรถขนส่ง");
+      return;
+    }
+    if (isMotor && motorQty <= 0) {
+      setLocalError("กรุณากรอกจำนวน Motor");
       return;
     }
     setLocalError(null);
@@ -108,7 +125,7 @@ export function EditTripModal({
               แก้ไขรายการเที่ยวที่ {trip.tripNumber}
             </h3>
             <p className="text-xs text-slate-500">
-              วันที่ {trip.deliveryDate} • Delivery part for D1 Dryer Line
+              {isMotor ? "Motor" : "Tub / Drum"} • วันที่ {trip.deliveryDate}
             </p>
           </div>
           <button
@@ -123,7 +140,7 @@ export function EditTripModal({
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-              รถขนส่ง / ไม่ระบุรถ (Motor)
+              {isMotor ? "รถขนส่ง Motor / ไม่ระบุรถ" : "รถขนส่ง Tub/Drum"}
             </label>
             <select
               value={truckId === null ? "none" : String(truckId)}
@@ -132,8 +149,8 @@ export function EditTripModal({
               }
               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
             >
-              <option value="none">ไม่ระบุรถ (Motor only)</option>
-              {trucks.map((t) => (
+              {isMotor && <option value="none">ไม่ระบุรถ</option>}
+              {laneTrucks.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.driverName} {t.licensePlate}
                 </option>
@@ -141,38 +158,10 @@ export function EditTripModal({
             </select>
           </div>
 
-          <div className="grid grid-cols-3 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                {PARTS.TD.label}
-              </label>
-              <input
-                type="number"
-                min={0}
-                step={1}
-                inputMode="numeric"
-                value={tdInput}
-                onChange={(e) => setTdInput(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-base font-bold tabular-nums text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                {PARTS.TB.label}
-              </label>
-              <input
-                type="number"
-                min={0}
-                step={1}
-                inputMode="numeric"
-                value={tbInput}
-                onChange={(e) => setTbInput(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-base font-bold tabular-nums text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-              />
-            </div>
+          {isMotor ? (
             <div>
               <label className="block text-xs font-semibold text-teal-800 mb-1">
-                Motor
+                Motor ({PARTS.MOTOR.code}) — ชิ้น
               </label>
               <input
                 type="number"
@@ -183,12 +172,42 @@ export function EditTripModal({
                 onChange={(e) => setMotorInput(e.target.value)}
                 className="w-full rounded-lg border border-teal-300 bg-teal-50/40 px-3 py-2 text-base font-bold tabular-nums text-teal-900 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
               />
-              <p className="mt-0.5 text-[10px] text-teal-700 tabular-nums">
-                ≈ {formatCarts(pcsToCarts(isInvalidNum ? 0 : motorQty))} รถคาท
-                (1={MOTOR_PCS_PER_CART})
+              <p className="mt-0.5 text-[10px] text-teal-700">
+                จำนวนชิ้นเท่านั้น · ไม่นับรถคาท
               </p>
             </div>
-          </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  {PARTS.TD.label}
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  step={1}
+                  inputMode="numeric"
+                  value={tdInput}
+                  onChange={(e) => setTdInput(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-base font-bold tabular-nums text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  {PARTS.TB.label}
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  step={1}
+                  inputMode="numeric"
+                  value={tbInput}
+                  onChange={(e) => setTbInput(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-base font-bold tabular-nums text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                />
+              </div>
+            </div>
+          )}
 
           <div className="rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-xs font-bold tabular-nums text-slate-700">
             รวมเที่ยวนี้: {total.toLocaleString()} ชิ้น

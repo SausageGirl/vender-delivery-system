@@ -5,6 +5,11 @@ export const metadata: Metadata = {
   title: "Delivery part for D1 Dryer Line",
   description:
     "Delivery part for D1 Dryer Line — daily plan & delivery tracking for TD, TB, and Motor New Motech with Gap, CSV, print, and LINE summary",
+  applicationName: "Delivery part for D1 Dryer Line",
+  icons: {
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    apple: [{ url: "/apple-icon", type: "image/png" }],
+  },
 };
 
 export const viewport: Viewport = {

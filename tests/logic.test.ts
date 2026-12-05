@@ -22,6 +22,7 @@ import {
   SEEDED_TRUCKS,
 } from "../src/lib/constants";
 import { buildDailyCsv, escapeCsvCell } from "../src/lib/csv";
+import { scopeDailyData } from "../src/lib/lanes";
 import {
   createTrip,
   deleteTrip,
@@ -305,7 +306,10 @@ test("repository persists Stock LG + NG per date, running gaps, free qty, and CS
     assert.equal(initial.trucks[i].driverName, SEEDED_TRUCKS[i].driverName);
     assert.equal(initial.trucks[i].licensePlate, SEEDED_TRUCKS[i].licensePlate);
     assert.equal(initial.trucks[i].capacity, 72);
+    assert.equal(initial.trucks[i].lane, SEEDED_TRUCKS[i].lane);
   }
+  assert.equal(initial.trucks.filter((t) => t.lane === "tub").length, 11);
+  assert.equal(initial.trucks.filter((t) => t.lane === "motor").length, 3);
 
   // TD: Plan 1000, Stock LG 800, NG 50 => need 250, Gap -250
   // TB: Plan 268, Stock LG 176, NG 10 => need 102, Gap -102
@@ -391,15 +395,17 @@ test("repository persists Stock LG + NG per date, running gaps, free qty, and CS
   assert.equal(edited.trips[1].runningGapTd, edited.summary.tdGap);
   assert.equal(edited.trips[1].runningGapTb, edited.summary.tbGap);
 
-  // CSV export checks (BOM, NG positioned between Stock LG and ต้องส่งเพิ่ม, formula neutralization)
-  const csv = buildDailyCsv(edited);
+  // CSV export checks (BOM, NG between Stock and ต้องส่งเพิ่ม, formula neutralization) — Tub tab
+  const csv = buildDailyCsv(edited, "tub");
   assert.ok(csv.startsWith("\uFEFF"), "CSV must start with UTF-8 BOM");
+  assert.ok(csv.includes("Tub / Drum"));
   const stockIdx = csv.indexOf("Stock LG (ชิ้น)");
   const ngIdx = csv.indexOf("NG งานเสีย (ชิ้น)");
-  const needIdx = csv.indexOf("ต้องส่งเพิ่ม (Plan - Stock LG + NG)");
+  const needIdx = csv.indexOf("ต้องส่งเพิ่ม (Plan - Stock + NG)");
   assert.ok(stockIdx > 0 && ngIdx > stockIdx && needIdx > ngIdx, "NG column must sit between Stock LG and ต้องส่งเพิ่ม");
   assert.ok(csv.includes("AJQ75298110,TD,1000,800,50,250,92,-158"));
   assert.ok(csv.includes("AJQ75298114,TB,268,176,10,102,52,-50"));
+  assert.ok(!csv.includes(PARTS.MOTOR.code), "Tub CSV must not include Motor part row");
   assert.ok(csv.includes('"มี Small part, รอบเช้า"'));
   assert.ok(csv.includes("'=FORMULA_TEST"));
 
@@ -580,16 +586,51 @@ test("Motor unified trips use ไม่ระบุรถ and appear in daily CS
   assert.equal(edited.summary.motorGap, 0);
   assert.equal(edited.summary.motorOverCartHint, false);
 
-  const csv = buildDailyCsv(edited);
+  const csv = buildDailyCsv(edited, "motor");
   assert.ok(csv.includes("Delivery part for D1 Dryer Line"));
+  assert.ok(csv.includes("Motor"));
   assert.ok(csv.includes(PARTS.MOTOR.code));
+  assert.ok(!csv.includes(PARTS.TD.code), "Motor CSV must not include TD row");
   assert.ok(csv.includes("ไม่ระบุรถ"));
   assert.ok(csv.includes("รอบเช้า"));
+
+  await assert.rejects(
+    () =>
+      createTrip({
+        date,
+        truckId: 1, // tub fleet
+        tdQty: 0,
+        tbQty: 0,
+        motorQty: 40,
+      }),
+    (err: unknown) => err instanceof DomainError && err.statusCode === 400,
+  );
 
   const afterDel = await deleteTrip(m1.createdTripId);
   assert.equal(afterDel.trips.length, 1);
   assert.equal(afterDel.trips[0].tripNumber, 1);
   assert.equal(afterDel.summary.motorDelivered, 200);
+
+  const motorPlateTrip = await createTrip({
+    date,
+    truckId: 12,
+    tdQty: 0,
+    tbQty: 0,
+    motorQty: 320,
+    departureTime: "15:00",
+  });
+  assert.equal(motorPlateTrip.data.trips.at(-1)?.licensePlate, "68-6593");
+  assert.equal(motorPlateTrip.data.trips.at(-1)?.motorQty, 320);
+
+  const scopedMotor = scopeDailyData(motorPlateTrip.data, "motor");
+  assert.equal(scopedMotor.trucks.length, 3);
+  assert.ok(scopedMotor.trips.every((t) => t.motorQty > 0));
+  assert.equal(scopedMotor.summary.motorDelivered, 520);
+
+  const scopedTub = scopeDailyData(motorPlateTrip.data, "tub");
+  assert.equal(scopedTub.trucks.length, 11);
+  assert.equal(scopedTub.trips.length, 0);
+  assert.equal(scopedTub.summary.motorDelivered, 0);
 });
 
 test("export filenames format Asia/Bangkok HHmm (UTC+7) including midnight rollover", () => {

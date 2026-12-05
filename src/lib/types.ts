@@ -1,11 +1,15 @@
 export type DeliveryStatus = "waiting" | "in_progress" | "completed";
 
+/** Delivery lane / tab: Tub-Drum vs Motor */
+export type DeliveryLane = "tub" | "motor";
+
 export interface Truck {
   id: number;
   driverName: string;
   licensePlate: string;
   capacity: number;
   displayOrder: number;
+  lane: DeliveryLane;
 }
 
 export interface DailyPlan {

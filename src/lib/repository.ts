@@ -14,6 +14,7 @@ import { sql, withTransaction, type QueryFn } from "./db";
 import type {
   DailyDataResponse,
   DailyPlan,
+  DeliveryLane,
   DeliveryStatus,
   DeliveryTrip,
   Truck,
@@ -25,6 +26,7 @@ interface TruckRow {
   license_plate: string;
   capacity: number;
   display_order: number;
+  lane?: string | null;
 }
 
 interface PlanRow {
@@ -67,12 +69,14 @@ function toIsoString(value: string | Date): string {
 }
 
 function mapTruck(row: TruckRow): Truck {
+  const lane: DeliveryLane = row.lane === "motor" ? "motor" : "tub";
   return {
     id: Number(row.id),
     driverName: row.driver_name,
     licensePlate: row.license_plate,
     capacity: Number(row.capacity),
     displayOrder: Number(row.display_order),
+    lane,
   };
 }
 
@@ -146,7 +150,8 @@ async function fetchDailyWithQuery(
 
   const [truckRows, planRows, tripRows, historyRows] = await Promise.all([
     query<TruckRow>(
-      `SELECT id, driver_name, license_plate, capacity, display_order
+      `SELECT id, driver_name, license_plate, capacity, display_order,
+              COALESCE(lane, 'tub') AS lane
        FROM trucks
        WHERE active = TRUE
        ORDER BY display_order ASC, id ASC`,
@@ -365,13 +370,20 @@ export async function createTrip(input: {
 
   return withTransaction(async (query) => {
     if (truckId !== null) {
-      const truckRows = await query<{ id: number }>(
-        "SELECT id FROM trucks WHERE id = $1 AND active = TRUE",
+      const truckRows = await query<{ id: number; lane: string }>(
+        `SELECT id, COALESCE(lane, 'tub') AS lane
+         FROM trucks WHERE id = $1 AND active = TRUE`,
         [truckId],
       );
       if (truckRows.length === 0) {
         throw new DomainError("ไม่พบข้อมูลรถขนส่งที่เลือก", 404);
       }
+      assertTruckMatchesLane(
+        truckRows[0].lane,
+        qtyCheck.tdQty,
+        qtyCheck.tbQty,
+        qtyCheck.motorQty,
+      );
     }
 
     const statsRows = await query<{ cnt: string | number; max_num: string | number }>(
@@ -410,6 +422,28 @@ export async function createTrip(input: {
     const data = await fetchDailyWithQuery(query, dateStr);
     return { createdTripId: Number(inserted[0].id), data };
   });
+}
+
+function assertTruckMatchesLane(
+  laneRaw: string,
+  tdQty: number,
+  tbQty: number,
+  motorQty: number,
+): void {
+  const lane: DeliveryLane = laneRaw === "motor" ? "motor" : "tub";
+  const tubQty = tdQty + tbQty;
+  if (tubQty > 0 && motorQty === 0 && lane !== "tub") {
+    throw new DomainError(
+      "เที่ยว Tub/Drum ต้องใช้รถในฟลีท Tub/Drum เท่านั้น",
+      400,
+    );
+  }
+  if (motorQty > 0 && tubQty === 0 && lane !== "motor") {
+    throw new DomainError(
+      "เที่ยว Motor ต้องใช้รถในฟลีท Motor เท่านั้น (หรือไม่ระบุรถ)",
+      400,
+    );
+  }
 }
 
 export async function updateTrip(
@@ -477,13 +511,20 @@ export async function updateTrip(
     const nextTruckId = truckResolved.truckId;
 
     if (nextTruckId !== null) {
-      const truckCheck = await query<{ id: number }>(
-        "SELECT id FROM trucks WHERE id = $1 AND active = TRUE",
+      const truckCheck = await query<{ id: number; lane: string }>(
+        `SELECT id, COALESCE(lane, 'tub') AS lane
+         FROM trucks WHERE id = $1 AND active = TRUE`,
         [nextTruckId],
       );
       if (truckCheck.length === 0) {
         throw new DomainError("ไม่พบข้อมูลรถขนส่งที่เลือก", 404);
       }
+      assertTruckMatchesLane(
+        truckCheck[0].lane,
+        qtyCheck.tdQty,
+        qtyCheck.tbQty,
+        qtyCheck.motorQty,
+      );
     }
 
     let nextStatus: DeliveryStatus = isDeliveryStatus(existing.status)

@@ -4,7 +4,8 @@ import {
   formatThaiDate,
 } from "./calculations";
 import { PARTS, STATUS_META } from "./constants";
-import type { DailyDataResponse, DeliveryStatus } from "./types";
+import { laneLabel } from "./lanes";
+import type { DailyDataResponse, DeliveryLane, DeliveryStatus } from "./types";
 
 const FONT_STACK =
   '"Noto Sans Thai", "IBM Plex Sans Thai", "Sarabun", system-ui, -apple-system, sans-serif';
@@ -89,14 +90,15 @@ function formatNum(n: number): string {
 export async function renderLineSummaryCanvas(
   canvas: HTMLCanvasElement,
   data: DailyDataResponse,
+  lane: DeliveryLane = "tub",
 ): Promise<void> {
   if (typeof document !== "undefined" && document.fonts?.ready) {
     await document.fonts.ready;
   }
 
+  const isMotor = lane === "motor";
   const logicalWidth = 640;
-  // Extra height: taller split KPIs + Motor row in part table
-  const logicalHeight = 860;
+  const logicalHeight = isMotor ? 720 : 780;
   const scale = 2;
 
   canvas.width = logicalWidth * scale;
@@ -154,7 +156,7 @@ export async function renderLineSummaryCanvas(
 
   ctx.fillStyle = "#ffffff";
   ctx.font = `700 22px ${FONT_STACK}`;
-  ctx.fillText("สรุปยอดส่งงานประจำวัน", pad + 4, 50);
+  ctx.fillText(`สรุปยอดส่งงาน — ${laneLabel(lane)}`, pad + 4, 50);
 
   ctx.fillStyle = "#e2e8f0";
   ctx.font = `600 14px ${FONT_STACK}`;
@@ -162,7 +164,11 @@ export async function renderLineSummaryCanvas(
 
   ctx.fillStyle = "#94a3b8";
   ctx.font = `500 12px ${FONT_STACK}`;
-  ctx.fillText(`วันที่ (ISO): ${date} • รวม Stock LG และหัก NG งานเสีย`, pad + 4, 110);
+  ctx.fillText(
+    `วันที่ (ISO): ${date} • ${isMotor ? "Begin stock" : "Stock LG"} และหัก NG`,
+    pad + 4,
+    110,
+  );
 
   // Overall status badge top-right
   drawStatusPill(
@@ -186,99 +192,59 @@ export async function renderLineSummaryCanvas(
     94,
   );
 
-  // Section 1: 6 KPI boxes (Total Plan, Stock LG, NG, ต้องส่งเพิ่ม, ส่งแล้ว, Gap)
+  // Section 1: 6 KPI boxes for active lane only
   const kpiY = 164;
   const kpiGap = 6;
   const kpiW = (innerW - kpiGap * 5) / 6;
-  const kpiH = 118;
-  const tubNet = summary.tdNetToDeliver + summary.tbNetToDeliver;
-  const tubDel = summary.tdDelivered + summary.tbDelivered;
-  const tubGap = summary.tdGap + summary.tbGap;
+  const kpiH = 78;
 
   const kpis: Array<{
     label: string;
-    lines: Array<{ text: string; color: string; bold?: boolean }>;
+    value: string;
+    color: string;
     bg: string;
     border: string;
   }> = [
     {
       label: "Total Plan",
-      lines: [
-        { text: `Tub ${formatNum(summary.tdPlan + summary.tbPlan)}`, color: "#334155" },
-        { text: `Motor ${formatNum(summary.motorPlan)}`, color: "#0f766e" },
-        { text: `รวม ${formatNum(summary.totalPlan)}`, color: "#0f172a", bold: true },
-      ],
+      value: formatNum(summary.totalPlan),
+      color: "#0f172a",
       bg: "#f8fafc",
       border: "#e2e8f0",
     },
     {
-      label: "Stock LG",
-      lines: [
-        { text: `Tub ${formatNum(summary.tdStockLg + summary.tbStockLg)}`, color: "#5b21b6" },
-        { text: `Motor ${formatNum(summary.motorStockLg)}`, color: "#0f766e" },
-        { text: `รวม ${formatNum(summary.totalStockLg)}`, color: "#6d28d9", bold: true },
-      ],
+      label: isMotor ? "Begin stock" : "Stock LG",
+      value: formatNum(summary.totalStockLg),
+      color: "#6d28d9",
       bg: "#f5f3ff",
       border: "#ddd6fe",
     },
     {
       label: "NG",
-      lines: [
-        {
-          text: `Tub ${summary.tdNg + summary.tbNg > 0 ? `-${formatNum(summary.tdNg + summary.tbNg)}` : "0"}`,
-          color: "#c2410c",
-        },
-        {
-          text: `Motor ${summary.motorNg > 0 ? `-${formatNum(summary.motorNg)}` : "0"}`,
-          color: "#0f766e",
-        },
-        {
-          text: `รวม ${summary.totalNg > 0 ? `-${formatNum(summary.totalNg)}` : "0"}`,
-          color: "#c2410c",
-          bold: true,
-        },
-      ],
+      value: summary.totalNg > 0 ? `-${formatNum(summary.totalNg)}` : "0",
+      color: "#c2410c",
       bg: "#fff7ed",
       border: "#fed7aa",
     },
     {
       label: "ต้องส่งเพิ่ม",
-      lines: [
-        { text: `Tub/Drum ${formatNum(tubNet)}`, color: "#92400e" },
-        { text: `Motor ${formatNum(summary.motorNetToDeliver)}`, color: "#0f766e" },
-        { text: `รวม ${formatNum(summary.totalNetToDeliver)}`, color: "#b45309", bold: true },
-      ],
+      value: formatNum(summary.totalNetToDeliver),
+      color: "#b45309",
       bg: "#fffbeb",
       border: "#fde68a",
     },
     {
       label: "ส่งแล้ว",
-      lines: [
-        { text: `Tub/Drum ${formatNum(tubDel)}`, color: "#1e40af" },
-        { text: `Motor ${formatNum(summary.motorDelivered)}`, color: "#0f766e" },
-        { text: `รวม ${formatNum(summary.totalDelivered)}`, color: "#1d4ed8", bold: true },
-      ],
+      value: formatNum(summary.totalDelivered),
+      color: "#1d4ed8",
       bg: "#eff6ff",
       border: "#bfdbfe",
     },
     {
       label: "Gap คงเหลือ",
-      lines: [
-        {
-          text: `Tub/Drum ${formatSignedGap(tubGap)}`,
-          color: tubGap >= 0 ? "#047857" : "#b91c1c",
-        },
-        {
-          text: `Motor ${formatSignedGap(summary.motorGap)}`,
-          color: summary.motorGap >= 0 ? "#047857" : "#b91c1c",
-        },
-        {
-          text: `รวม ${formatSignedGap(summary.totalGap)}`,
-          color:
-            summary.totalGap >= 0 && summary.totalPlan > 0 ? "#047857" : "#b91c1c",
-          bold: true,
-        },
-      ],
+      value: formatSignedGap(summary.totalGap),
+      color:
+        summary.totalGap >= 0 && summary.totalPlan > 0 ? "#047857" : "#b91c1c",
       bg: summary.totalGap >= 0 && summary.totalPlan > 0 ? "#ecfdf5" : "#fef2f2",
       border: summary.totalGap >= 0 && summary.totalPlan > 0 ? "#a7f3d0" : "#fecaca",
     },
@@ -299,11 +265,9 @@ export async function renderLineSummaryCanvas(
     ctx.textBaseline = "top";
     ctx.fillText(k.label, x + 7, kpiY + 10);
 
-    k.lines.forEach((line, li) => {
-      ctx.fillStyle = line.color;
-      ctx.font = `${line.bold ? "800" : "600"} ${line.bold ? 13 : 10.5}px ${FONT_STACK}`;
-      ctx.fillText(line.text, x + 7, kpiY + 30 + li * 22);
-    });
+    ctx.fillStyle = k.color;
+    ctx.font = `800 18px ${FONT_STACK}`;
+    ctx.fillText(k.value, x + 7, kpiY + 36);
   });
 
   // Overall progress bar
@@ -327,13 +291,14 @@ export async function renderLineSummaryCanvas(
   ctx.textAlign = "left";
   ctx.textBaseline = "top";
   ctx.fillText(
-    "สรุปยอดแยกตามรุ่น (Gap = Stock LG + ส่งแล้ว − NG − Total Plan)",
+    `สรุปยอด ${laneLabel(lane)} (Gap = Stock + ส่งแล้ว − NG − Plan)`,
     pad,
     tableY,
   );
 
   const tblTop = tableY + 26;
-  const tblH = 246; // header 38 + 4 rows × 52 (TD, TB, Motor, Total)
+  const rowCount = isMotor ? 1 : 3;
+  const tblH = 38 + rowCount * 52;
   roundRect(ctx, pad, tblTop, innerW, tblH, 12);
   ctx.fillStyle = "#ffffff";
   ctx.fill();
@@ -388,53 +353,56 @@ export async function renderLineSummaryCanvas(
     gap: number;
     status: DeliveryStatus;
     isTotal?: boolean;
-  }> = [
-    {
-      title: PARTS.TD.label,
-      subtitle: PARTS.TD.code,
-      plan: summary.tdPlan,
-      stockLg: summary.tdStockLg,
-      ng: summary.tdNg,
-      needed: summary.tdNetToDeliver,
-      delivered: summary.tdDelivered,
-      gap: summary.tdGap,
-      status: summary.tdStatus,
-    },
-    {
-      title: PARTS.TB.label,
-      subtitle: PARTS.TB.code,
-      plan: summary.tbPlan,
-      stockLg: summary.tbStockLg,
-      ng: summary.tbNg,
-      needed: summary.tbNetToDeliver,
-      delivered: summary.tbDelivered,
-      gap: summary.tbGap,
-      status: summary.tbStatus,
-    },
-    {
-      title: "Motor",
-      subtitle: PARTS.MOTOR.code,
-      plan: summary.motorPlan,
-      stockLg: summary.motorStockLg,
-      ng: summary.motorNg,
-      needed: summary.motorNetToDeliver,
-      delivered: summary.motorDelivered,
-      gap: summary.motorGap,
-      status: summary.motorStatus,
-    },
-    {
-      title: "รวมทั้งหมด",
-      subtitle: "TD + TB + Motor",
-      plan: summary.totalPlan,
-      stockLg: summary.totalStockLg,
-      ng: summary.totalNg,
-      needed: summary.totalNetToDeliver,
-      delivered: summary.totalDelivered,
-      gap: summary.totalGap,
-      status: summary.overallStatus,
-      isTotal: true,
-    },
-  ];
+  }> = isMotor
+    ? [
+        {
+          title: "Motor",
+          subtitle: PARTS.MOTOR.code,
+          plan: summary.motorPlan,
+          stockLg: summary.motorStockLg,
+          ng: summary.motorNg,
+          needed: summary.motorNetToDeliver,
+          delivered: summary.motorDelivered,
+          gap: summary.motorGap,
+          status: summary.motorStatus,
+        },
+      ]
+    : [
+        {
+          title: PARTS.TD.label,
+          subtitle: PARTS.TD.code,
+          plan: summary.tdPlan,
+          stockLg: summary.tdStockLg,
+          ng: summary.tdNg,
+          needed: summary.tdNetToDeliver,
+          delivered: summary.tdDelivered,
+          gap: summary.tdGap,
+          status: summary.tdStatus,
+        },
+        {
+          title: PARTS.TB.label,
+          subtitle: PARTS.TB.code,
+          plan: summary.tbPlan,
+          stockLg: summary.tbStockLg,
+          ng: summary.tbNg,
+          needed: summary.tbNetToDeliver,
+          delivered: summary.tbDelivered,
+          gap: summary.tbGap,
+          status: summary.tbStatus,
+        },
+        {
+          title: "รวม Tub/Drum",
+          subtitle: "TD + TB",
+          plan: summary.totalPlan,
+          stockLg: summary.totalStockLg,
+          ng: summary.totalNg,
+          needed: summary.totalNetToDeliver,
+          delivered: summary.totalDelivered,
+          gap: summary.totalGap,
+          status: summary.overallStatus,
+          isTotal: true,
+        },
+      ];
 
   rows.forEach((row, idx) => {
     const rTop = tblTop + 38 + idx * 52;

@@ -8,17 +8,19 @@ import {
   formatThaiDate,
 } from "@/lib/calculations";
 import { renderLineSummaryCanvas } from "@/lib/lineCardCanvas";
-import type { DailyDataResponse } from "@/lib/types";
+import type { DailyDataResponse, DeliveryLane } from "@/lib/types";
 
 interface LineSummaryModalProps {
   open: boolean;
   data: DailyDataResponse;
+  lane: DeliveryLane;
   onClose: () => void;
 }
 
 export function LineSummaryModal({
   open,
   data,
+  lane,
   onClose,
 }: LineSummaryModalProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -31,13 +33,13 @@ export function LineSummaryModal({
     let active = true;
     const render = async () => {
       if (!canvasRef.current || !active) return;
-      await renderLineSummaryCanvas(canvasRef.current, data);
+      await renderLineSummaryCanvas(canvasRef.current, data, lane);
     };
     void render();
     return () => {
       active = false;
     };
-  }, [open, data]);
+  }, [open, data, lane]);
 
   useEffect(() => {
     if (!open) {
