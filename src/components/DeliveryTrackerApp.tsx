@@ -24,13 +24,15 @@ import {
 import {
   buildPrintReportTitle,
   formatBangkokTime,
+  formatCarts,
   formatSignedGap,
   formatThaiDate,
   getTodayBangkokIso,
   nextTripStatus,
+  pcsToCarts,
   shiftIsoDate,
 } from "@/lib/calculations";
-import { PARTS, STATUS_META } from "@/lib/constants";
+import { MOTOR_PCS_PER_CART, PARTS, STATUS_META } from "@/lib/constants";
 import type {
   DailyDataResponse,
   DeliveryStatus,
@@ -38,7 +40,6 @@ import type {
 } from "@/lib/types";
 import { EditTripModal } from "./EditTripModal";
 import { LineSummaryModal } from "./LineSummaryModal";
-import { MotorSection } from "./MotorSection";
 import { PrintReport } from "./PrintReport";
 import { StatusBadge } from "./StatusBadge";
 import { TripFormCard } from "./TripFormCard";
@@ -70,9 +71,18 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
   const [tbNgInput, setTbNgInput] = useState<string>(
     String(initialData.plan.tbNg),
   );
+  const [motorPlanInput, setMotorPlanInput] = useState<string>(
+    String(initialData.plan.motorPlan),
+  );
+  const [motorStockInput, setMotorStockInput] = useState<string>(
+    String(initialData.plan.motorStockLg),
+  );
+  const [motorNgInput, setMotorNgInput] = useState<string>(
+    String(initialData.plan.motorNg),
+  );
   const [planDirty, setPlanDirty] = useState<boolean>(false);
 
-  const [selectedTruckId, setSelectedTruckId] = useState<number>(
+  const [selectedTruckId, setSelectedTruckId] = useState<number | null>(
     initialData.trucks[0]?.id ?? 1,
   );
   const [focusSignal, setFocusSignal] = useState<number>(0);
@@ -112,6 +122,9 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
         setTbStockInput(String(next.plan.tbStockLg));
         setTdNgInput(String(next.plan.tdNg));
         setTbNgInput(String(next.plan.tbNg));
+        setMotorPlanInput(String(next.plan.motorPlan));
+        setMotorStockInput(String(next.plan.motorStockLg));
+        setMotorNgInput(String(next.plan.motorNg));
         setPlanDirty(false);
       }
     },
@@ -183,15 +196,29 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
       tbStockInput.trim() === "" ? 0 : Number.parseInt(tbStockInput, 10);
     const tdNg = tdNgInput.trim() === "" ? 0 : Number.parseInt(tdNgInput, 10);
     const tbNg = tbNgInput.trim() === "" ? 0 : Number.parseInt(tbNgInput, 10);
+    const motorPlan =
+      motorPlanInput.trim() === "" ? 0 : Number.parseInt(motorPlanInput, 10);
+    const motorStockLg =
+      motorStockInput.trim() === "" ? 0 : Number.parseInt(motorStockInput, 10);
+    const motorNg =
+      motorNgInput.trim() === "" ? 0 : Number.parseInt(motorNgInput, 10);
 
     if (
-      [tdPlan, tbPlan, tdStockLg, tbStockLg, tdNg, tbNg].some(
-        (v) => Number.isNaN(v) || v < 0,
-      )
+      [
+        tdPlan,
+        tbPlan,
+        tdStockLg,
+        tbStockLg,
+        tdNg,
+        tbNg,
+        motorPlan,
+        motorStockLg,
+        motorNg,
+      ].some((v) => Number.isNaN(v) || v < 0)
     ) {
       showToast(
         "error",
-        "กรุณากรอก Plan, Stock LG และ NG เป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป",
+        "กรุณากรอก Plan, Stock LG / Begin stock และ NG เป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป",
       );
       return;
     }
@@ -209,12 +236,15 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
           tbStockLg,
           tdNg,
           tbNg,
+          motorPlan,
+          motorStockLg,
+          motorNg,
         }),
       });
       const payload = await res.json();
       if (!res.ok) throw new Error(payload.error || "บันทึกแผนไม่สำเร็จ");
       applyServerData(payload as DailyDataResponse, true);
-      showToast("success", "บันทึก Plan, Stock LG และ NG ประจำวันเรียบร้อยแล้ว");
+      showToast("success", "บันทึก Plan / Stock LG / Begin stock / NG เรียบร้อยแล้ว");
     } catch (err) {
       showToast(
         "error",
@@ -226,9 +256,10 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
   };
 
   const handleAddTrip = async (payload: {
-    truckId: number;
+    truckId: number | null;
     tdQty: number;
     tbQty: number;
+    motorQty: number;
     departureTime: string;
     status: DeliveryStatus;
     note: string;
@@ -288,9 +319,10 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
   const handleSaveEditTrip = async (
     tripId: number,
     payload: {
-      truckId: number;
+      truckId: number | null;
       tdQty: number;
       tbQty: number;
+      motorQty: number;
       departureTime: string;
       status: DeliveryStatus;
       note: string;
@@ -411,7 +443,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
     }
   };
 
-  const handlePickTruckForNewTrip = (truckId: number) => {
+  const handlePickTruckForNewTrip = (truckId: number | null) => {
     setSelectedTruckId(truckId);
     setFocusSignal((s) => s + 1);
     const el = document.getElementById("trip-entry-card");
@@ -447,12 +479,12 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <h1 className="text-base sm:text-lg font-extrabold tracking-tight truncate">
-                        ระบบติดตามยอดส่งถังเข้า LG
+                        Delivery part for D1 Dryer Line
                       </h1>
                       <StatusBadge status={summary.overallStatus} size="sm" />
                     </div>
                     <p className="text-[11px] sm:text-xs text-slate-400 truncate">
-                      LINE DRYER — PART TUB DRUM
+                      TD / TB / Motor New Motech
                     </p>
                   </div>
                 </div>
@@ -508,12 +540,6 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                   <span>พิมพ์รายงาน</span>
                 </button>
 
-                <a
-                  href="#motor-new-motech"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-teal-600/60 bg-teal-700/40 px-3 py-1.5 text-xs font-semibold text-teal-100 hover:bg-teal-600/50"
-                >
-                  <span>Motor New Motech</span>
-                </a>
               </div>
             </div>
           </div>
@@ -629,7 +655,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
               <div className="flex items-center justify-between">
                 <p className="text-xs font-bold text-slate-500">Total Plan</p>
                 <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">
-                  TD + TB
+                  TD+TB+M
                 </span>
               </div>
               <p className="mt-2 text-2xl sm:text-3xl font-extrabold tabular-nums text-slate-900">
@@ -640,7 +666,8 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
               </p>
               <p className="mt-1.5 text-[11px] text-slate-500 tabular-nums">
                 TD {summary.tdPlan.toLocaleString()} • TB{" "}
-                {summary.tbPlan.toLocaleString()}
+                {summary.tbPlan.toLocaleString()} • M{" "}
+                {summary.motorPlan.toLocaleString()}
               </p>
             </div>
 
@@ -658,7 +685,8 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
               </p>
               <p className="mt-1.5 text-[11px] text-slate-600 tabular-nums">
                 TD {summary.tdStockLg.toLocaleString()} • TB{" "}
-                {summary.tbStockLg.toLocaleString()}
+                {summary.tbStockLg.toLocaleString()} • M{" "}
+                {summary.motorStockLg.toLocaleString()}
               </p>
             </div>
 
@@ -676,7 +704,8 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
               </p>
               <p className="mt-1.5 text-[11px] text-slate-600 tabular-nums">
                 TD {summary.tdNg.toLocaleString()} • TB{" "}
-                {summary.tbNg.toLocaleString()}
+                {summary.tbNg.toLocaleString()} • M{" "}
+                {summary.motorNg.toLocaleString()}
               </p>
             </div>
 
@@ -696,7 +725,8 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
               </p>
               <p className="mt-1.5 text-[11px] text-slate-600 tabular-nums">
                 TD {summary.tdNetToDeliver.toLocaleString()} • TB{" "}
-                {summary.tbNetToDeliver.toLocaleString()}
+                {summary.tbNetToDeliver.toLocaleString()} • M{" "}
+                {summary.motorNetToDeliver.toLocaleString()}
               </p>
             </div>
 
@@ -716,7 +746,8 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
               </p>
               <p className="mt-1.5 text-[11px] text-slate-600 tabular-nums">
                 TD {summary.tdDelivered.toLocaleString()} • TB{" "}
-                {summary.tbDelivered.toLocaleString()}
+                {summary.tbDelivered.toLocaleString()} • M{" "}
+                {summary.motorDelivered.toLocaleString()}
               </p>
             </div>
 
@@ -748,7 +779,8 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
               </p>
               <p className="mt-1.5 text-[11px] text-slate-600 tabular-nums">
                 TD {formatSignedGap(summary.tdGap)} • TB{" "}
-                {formatSignedGap(summary.tbGap)}
+                {formatSignedGap(summary.tbGap)} • M{" "}
+                {formatSignedGap(summary.motorGap)}
               </p>
             </div>
           </section>
@@ -758,7 +790,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 bg-slate-50/80 px-4 py-3 sm:px-5">
               <div>
                 <h2 className="text-sm font-bold text-slate-900">
-                  สรุปยอดแยกตามรุ่น (กรอก Total Plan, Stock LG และ NG งานเสีย)
+                  สรุปยอดแยกตามรุ่น (TD / TB / Motor — Plan, Stock LG/Begin, NG)
                 </h2>
                 <p className="text-xs text-slate-500">
                   สูตรคำนวณ:{" "}
@@ -789,7 +821,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                       <th className="pb-2.5 text-left">Part No. / รุ่น</th>
                       <th className="pb-2.5 text-right w-28">Total Plan</th>
                       <th className="pb-2.5 text-right w-28 text-violet-700">
-                        Stock LG
+                        Stock LG / Begin
                       </th>
                       <th className="pb-2.5 text-right w-28 text-orange-700">
                         NG (งานเสีย)
@@ -1028,10 +1060,138 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                       </td>
                     </tr>
 
+                    {/* Motor Row */}
+                    <tr>
+                      <td className="py-3 pr-3">
+                        <div className="flex items-center gap-2">
+                          <span className="inline-flex h-7 w-10 items-center justify-center rounded-lg bg-teal-50 border border-teal-200 text-[10px] font-extrabold text-teal-700">
+                            M
+                          </span>
+                          <div>
+                            <div className="font-mono text-sm font-bold text-slate-900">
+                              {PARTS.MOTOR.code}
+                            </div>
+                            <div className="text-[11px] text-slate-500">
+                              {PARTS.MOTOR.label} • 1 รถคาท = {MOTOR_PCS_PER_CART}{" "}
+                              ชิ้น
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-3 text-right">
+                        <input
+                          id="motor-plan-input"
+                          aria-label="Total Plan Motor New Motech"
+                          type="number"
+                          min={0}
+                          max={100000}
+                          step={1}
+                          inputMode="numeric"
+                          value={motorPlanInput}
+                          onChange={(e) => {
+                            setMotorPlanInput(e.target.value);
+                            setPlanDirty(true);
+                          }}
+                          className="w-24 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-right text-base font-bold text-slate-900 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
+                        />
+                      </td>
+                      <td className="py-3 text-right">
+                        <input
+                          id="motor-stock-input"
+                          aria-label="Begin stock / Stock LG Motor"
+                          type="number"
+                          min={0}
+                          max={100000}
+                          step={1}
+                          inputMode="numeric"
+                          value={motorStockInput}
+                          onChange={(e) => {
+                            setMotorStockInput(e.target.value);
+                            setPlanDirty(true);
+                          }}
+                          className="w-24 rounded-lg border border-violet-300 bg-violet-50/50 px-2.5 py-1.5 text-right text-base font-bold text-violet-900 focus:border-violet-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-violet-500/20"
+                        />
+                        <div className="mt-0.5 text-[10px] text-violet-600 tabular-nums">
+                          Begin ≈{" "}
+                          {formatCarts(
+                            pcsToCarts(
+                              motorStockInput.trim() === ""
+                                ? 0
+                                : Number.parseInt(motorStockInput, 10) || 0,
+                            ),
+                          )}{" "}
+                          รถคาท
+                        </div>
+                      </td>
+                      <td className="py-3 text-right">
+                        <input
+                          id="motor-ng-input"
+                          aria-label="NG งานเสีย Motor"
+                          type="number"
+                          min={0}
+                          max={100000}
+                          step={1}
+                          inputMode="numeric"
+                          value={motorNgInput}
+                          onChange={(e) => {
+                            setMotorNgInput(e.target.value);
+                            setPlanDirty(true);
+                          }}
+                          className="w-24 rounded-lg border border-orange-300 bg-orange-50/60 px-2.5 py-1.5 text-right text-base font-bold text-orange-900 focus:border-orange-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+                        />
+                      </td>
+                      <td className="py-3 text-right font-bold text-slate-700">
+                        {summary.motorNetToDeliver.toLocaleString()}
+                      </td>
+                      <td className="py-3 text-right text-base font-extrabold text-teal-700">
+                        {summary.motorDelivered.toLocaleString()}
+                        <div className="text-[10px] font-semibold text-teal-600 tabular-nums">
+                          ≈ {formatCarts(summary.motorCartsDelivered)} รถคาท
+                        </div>
+                      </td>
+                      <td className="py-3 text-right">
+                        <span
+                          className={`inline-block rounded-lg px-2.5 py-1 text-base font-extrabold ${
+                            summary.motorGap >= 0 && summary.motorPlan > 0
+                              ? "bg-emerald-50 text-emerald-700"
+                              : summary.motorGap < 0
+                                ? "bg-rose-50 text-rose-700"
+                                : "text-slate-700"
+                          }`}
+                        >
+                          {formatSignedGap(summary.motorGap)}
+                        </span>
+                      </td>
+                      <td className="py-3 pl-4">
+                        <div className="flex items-center gap-2">
+                          <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-200">
+                            <div
+                              className={`h-full transition-all ${
+                                summary.motorStatus === "completed"
+                                  ? "bg-emerald-500"
+                                  : summary.motorStatus === "in_progress"
+                                    ? "bg-amber-500"
+                                    : "bg-rose-400"
+                              }`}
+                              style={{
+                                width: `${Math.min(100, summary.motorProgressPct)}%`,
+                              }}
+                            />
+                          </div>
+                          <span className="w-11 text-right text-xs font-bold text-slate-600">
+                            {summary.motorProgressPct}%
+                          </span>
+                        </div>
+                      </td>
+                      <td className="py-3 text-center">
+                        <StatusBadge status={summary.motorStatus} />
+                      </td>
+                    </tr>
+
                     {/* Total Row */}
                     <tr className="bg-slate-50/90 font-bold">
                       <td className="py-3 pr-3 pl-2 rounded-bl-lg">
-                        รวมทั้งหมด (TD + TB)
+                        รวมทั้งหมด (TD + TB + Motor)
                       </td>
                       <td className="py-3 text-right text-base font-extrabold text-slate-900 pr-2.5">
                         {summary.totalPlan.toLocaleString()}
@@ -1167,7 +1327,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                     {formatThaiDate(selectedDate, "short")}
                   </p>
                   <p className="mt-1 text-xs text-slate-500">
-                    เลือกรถขนส่งและกรอกจำนวน TD / TB ทางด้านซ้ายเพื่อบันทึกเที่ยวที่ 1
+                    กรอก TD / TB (พร้อมทะเบียน) หรือ Motor + ไม่ระบุรถ ทางด้านซ้าย
                   </p>
                 </div>
               ) : (
@@ -1185,9 +1345,11 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                           </th>
                           <th className="px-2 py-2.5 text-right">TD</th>
                           <th className="px-2 py-2.5 text-right">TB</th>
+                          <th className="px-2 py-2.5 text-right">Motor</th>
                           <th className="px-2 py-2.5 text-right">รวม</th>
                           <th className="px-2 py-2.5 text-right">Gap TD</th>
                           <th className="px-2 py-2.5 text-right">Gap TB</th>
+                          <th className="px-2 py-2.5 text-right">Gap M</th>
                           <th className="px-2 py-2.5 text-center">สถานะ</th>
                           <th className="px-2 py-2.5 text-right w-20">จัดการ</th>
                         </tr>
@@ -1210,10 +1372,18 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                               </td>
                               <td className="px-2.5 py-3">
                                 <div className="font-bold text-slate-900 text-xs sm:text-sm">
-                                  {trip.driverName}{" "}
-                                  <span className="font-semibold text-slate-600">
-                                    {trip.licensePlate}
-                                  </span>
+                                  {trip.truckId === null ? (
+                                    <span className="rounded-md bg-teal-50 border border-teal-200 px-1.5 py-0.5 text-teal-800">
+                                      ไม่ระบุรถ
+                                    </span>
+                                  ) : (
+                                    <>
+                                      {trip.driverName}{" "}
+                                      <span className="font-semibold text-slate-600">
+                                        {trip.licensePlate}
+                                      </span>
+                                    </>
+                                  )}
                                 </div>
                                 <div className="text-[11px] text-slate-400">
                                   ออก {displayTime} น.
@@ -1232,6 +1402,9 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                               </td>
                               <td className="px-2 py-3 text-right font-bold text-cyan-700">
                                 {trip.tbQty || <span className="text-slate-300">-</span>}
+                              </td>
+                              <td className="px-2 py-3 text-right font-bold text-teal-700">
+                                {trip.motorQty || <span className="text-slate-300">-</span>}
                               </td>
                               <td className="px-2 py-3 text-right">
                                 <div className="font-extrabold text-slate-900">
@@ -1255,6 +1428,15 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                                 }`}
                               >
                                 {formatSignedGap(trip.runningGapTb)}
+                              </td>
+                              <td
+                                className={`px-2 py-3 text-right text-xs font-extrabold ${
+                                  trip.runningGapMotor >= 0
+                                    ? "bg-emerald-50/60 text-emerald-700"
+                                    : "bg-rose-50/50 text-rose-700"
+                                }`}
+                              >
+                                {formatSignedGap(trip.runningGapMotor)}
                               </td>
                               <td className="px-2 py-3 text-center">
                                 <StatusBadge
@@ -1331,7 +1513,9 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                               </span>
                               <div>
                                 <div className="text-sm font-extrabold text-slate-900">
-                                  {trip.driverName} {trip.licensePlate}
+                                  {trip.truckId === null
+                                    ? "ไม่ระบุรถ"
+                                    : `${trip.driverName} ${trip.licensePlate}`}
                                 </div>
                                 <div className="text-[11px] text-slate-500 tabular-nums">
                                   เวลารถออก {displayTime} น.
@@ -1348,7 +1532,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                             />
                           </div>
 
-                          <div className="grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-2.5 text-center tabular-nums">
+                          <div className="grid grid-cols-4 gap-2 rounded-xl bg-slate-50 p-2.5 text-center tabular-nums">
                             <div>
                               <div className="text-[10px] font-bold text-slate-500">
                                 TD
@@ -1367,7 +1551,15 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                             </div>
                             <div>
                               <div className="text-[10px] font-bold text-slate-500">
-                                รวม/เที่ยว
+                                Motor
+                              </div>
+                              <div className="text-base font-extrabold text-teal-700">
+                                {trip.motorQty}
+                              </div>
+                            </div>
+                            <div>
+                              <div className="text-[10px] font-bold text-slate-500">
+                                รวม
                               </div>
                               <div className="text-base font-extrabold text-slate-900">
                                 {trip.totalQty.toLocaleString()}
@@ -1375,7 +1567,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                             </div>
                           </div>
 
-                          <div className="grid grid-cols-2 gap-2 text-center text-xs font-extrabold tabular-nums">
+                          <div className="grid grid-cols-3 gap-2 text-center text-xs font-extrabold tabular-nums">
                             <div
                               className={`rounded-lg px-2 py-1 ${
                                 trip.runningGapTd >= 0
@@ -1393,6 +1585,15 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                               }`}
                             >
                               Gap TB: {formatSignedGap(trip.runningGapTb)}
+                            </div>
+                            <div
+                              className={`rounded-lg px-2 py-1 ${
+                                trip.runningGapMotor >= 0
+                                  ? "bg-emerald-50 text-emerald-700"
+                                  : "bg-rose-50 text-rose-700"
+                              }`}
+                            >
+                              Gap M: {formatSignedGap(trip.runningGapMotor)}
                             </div>
                           </div>
 
@@ -1568,19 +1769,10 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
             </div>
           </section>
 
-          {/* Motor New Motech — same page, separate daily inbound tracker */}
-          <div className="pt-2 border-t border-dashed border-slate-300">
-            <MotorSection
-              selectedDate={selectedDate}
-              onToast={showToast}
-              paused={savingPlan || submittingTrip || savingEdit}
-            />
-          </div>
-
           {/* Quick Bottom Export Strip */}
           <footer className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-500">
             <div>
-              ระบบติดตามยอดส่งถังเข้า LG + Motor New Motech • รองรับฐานข้อมูลกลางแบบ Multi-User พร้อมซิงก์อัตโนมัติ
+              Delivery part for D1 Dryer Line • Multi-User sync
             </div>
             <div className="flex items-center gap-2">
               <button

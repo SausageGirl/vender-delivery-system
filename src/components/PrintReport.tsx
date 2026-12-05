@@ -22,10 +22,10 @@ export function PrintReport({ data }: PrintReportProps) {
       <div className="flex items-start justify-between border-b-2 border-slate-900 pb-3 mb-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            FORMAT การส่งงานเข้า LG | LINE DRYER – PART TUB DRUM
+            Delivery part for D1 Dryer Line
           </p>
           <h1 className="text-xl font-extrabold text-slate-900 mt-0.5">
-            รายงานสรุปยอดส่งถังประจำวัน
+            Daily delivery report
           </h1>
           <p className="text-sm font-semibold text-slate-700 mt-1">
             วันที่ส่งงาน: {formatThaiDate(date, "long")} ({date})

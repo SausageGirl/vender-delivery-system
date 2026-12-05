@@ -2,21 +2,32 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Clock, PlusCircle, Truck as TruckIcon } from "lucide-react";
-import { defaultTripStatus, getCurrentBangkokHHMM } from "@/lib/calculations";
-import { PARTS, STATUS_META } from "@/lib/constants";
+import {
+  defaultTripStatus,
+  formatCarts,
+  getCurrentBangkokHHMM,
+  pcsToCarts,
+} from "@/lib/calculations";
+import {
+  MOTOR_CARTS_PER_TRUCK_HINT,
+  MOTOR_PCS_PER_CART,
+  PARTS,
+  STATUS_META,
+} from "@/lib/constants";
 import type { DeliveryStatus, TruckDailySummary } from "@/lib/types";
 
 interface TripFormCardProps {
   nextTripNumber: number;
   truckSummaries: TruckDailySummary[];
-  selectedTruckId: number;
-  onSelectTruckId: (truckId: number) => void;
+  selectedTruckId: number | null;
+  onSelectTruckId: (truckId: number | null) => void;
   focusSignal: number;
   submitting: boolean;
   onSubmit: (payload: {
-    truckId: number;
+    truckId: number | null;
     tdQty: number;
     tbQty: number;
+    motorQty: number;
     departureTime: string;
     status: DeliveryStatus;
     note: string;
@@ -36,6 +47,7 @@ export function TripFormCard({
 }: TripFormCardProps) {
   const [tdInput, setTdInput] = useState<string>("");
   const [tbInput, setTbInput] = useState<string>("");
+  const [motorInput, setMotorInput] = useState<string>("");
   const [departureTime, setDepartureTime] = useState<string>(() =>
     getCurrentBangkokHHMM(),
   );
@@ -53,28 +65,56 @@ export function TripFormCard({
 
   const tdQty = tdInput.trim() === "" ? 0 : Number.parseInt(tdInput, 10);
   const tbQty = tbInput.trim() === "" ? 0 : Number.parseInt(tbInput, 10);
+  const motorQty =
+    motorInput.trim() === "" ? 0 : Number.parseInt(motorInput, 10);
   const invalidNumbers =
-    Number.isNaN(tdQty) || Number.isNaN(tbQty) || tdQty < 0 || tbQty < 0;
-  const totalQty = invalidNumbers ? 0 : tdQty + tbQty;
+    Number.isNaN(tdQty) ||
+    Number.isNaN(tbQty) ||
+    Number.isNaN(motorQty) ||
+    tdQty < 0 ||
+    tbQty < 0 ||
+    motorQty < 0;
+  const totalQty = invalidNumbers ? 0 : tdQty + tbQty + motorQty;
+  const motorCarts = invalidNumbers ? 0 : pcsToCarts(motorQty);
+  const tubQty = invalidNumbers ? 0 : tdQty + tbQty;
+  const unspecifiedTruck = selectedTruckId === null;
 
   useEffect(() => {
     if (!statusTouched && !invalidNumbers) {
-      setStatus(defaultTripStatus(tdQty, tbQty));
+      setStatus(defaultTripStatus(tdQty, tbQty, motorQty));
     }
-  }, [tdQty, tbQty, invalidNumbers, statusTouched]);
+  }, [tdQty, tbQty, motorQty, invalidNumbers, statusTouched]);
 
-  const applyPreset = (td: number, tb: number) => {
+  const applyPreset = (td: number, tb: number, motor = 0) => {
     setTdInput(td === 0 ? "" : String(td));
     setTbInput(tb === 0 ? "" : String(tb));
+    setMotorInput(motor === 0 ? "" : String(motor));
     setStatusTouched(false);
-    setStatus(defaultTripStatus(td, tb));
+    setStatus(defaultTripStatus(td, tb, motor));
     setFormError(null);
+    if (motor > 0 && td === 0 && tb === 0) {
+      onSelectTruckId(null);
+    } else if ((td > 0 || tb > 0) && selectedTruckId === null) {
+      onSelectTruckId(truckSummaries[0]?.truck.id ?? 1);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (invalidNumbers) {
-      setFormError("กรุณากรอกจำนวน TD และ TB เป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป");
+      setFormError("กรุณากรอกจำนวน TD / TB / Motor เป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป");
+      return;
+    }
+    if (tubQty > 0 && selectedTruckId === null) {
+      setFormError("เที่ยวที่มี TD/TB ต้องเลือกรถขนส่ง — ไม่ระบุรถใช้ได้เฉพาะ Motor");
+      return;
+    }
+    if (tubQty === 0 && motorQty === 0) {
+      setFormError("กรุณากรอกจำนวนอย่างน้อยหนึ่งรายการ (TD, TB หรือ Motor)");
+      return;
+    }
+    if (selectedTruckId === null && motorQty <= 0) {
+      setFormError("เมื่อเลือกไม่ระบุรถ กรุณากรอกจำนวน Motor");
       return;
     }
     setFormError(null);
@@ -82,6 +122,7 @@ export function TripFormCard({
       truckId: selectedTruckId,
       tdQty,
       tbQty,
+      motorQty,
       departureTime,
       status,
       note,
@@ -89,6 +130,7 @@ export function TripFormCard({
     if (ok) {
       setTdInput("");
       setTbInput("");
+      setMotorInput("");
       setNote("");
       setDepartureTime(getCurrentBangkokHHMM());
       setStatusTouched(false);
@@ -111,7 +153,7 @@ export function TripFormCard({
               บันทึกรอบรถส่งงาน (เที่ยวที่ {nextTripNumber})
             </h2>
             <p className="text-xs text-slate-500">
-              กรอกจำนวน TD และ TB ที่ส่งในเที่ยวนี้ได้อย่างอิสระ
+              TD / TB ใช้ทะเบียนรถ • Motor อย่างเดียวใช้ปุ่มไม่ระบุรถ
             </p>
           </div>
         </div>
@@ -121,20 +163,23 @@ export function TripFormCard({
       </div>
 
       <form onSubmit={handleSubmit} className="p-4 sm:p-5 space-y-4">
-        {/* Fast Truck Selector */}
         <div>
           <label
             htmlFor="truck-select"
             className="block text-xs font-bold text-slate-700 mb-1.5"
           >
-            เลือกรถขนส่ง (11 คัน — เลือกซ้ำหลายเที่ยวได้)
+            เลือกรถขนส่ง (Tub/Drum) หรือ ไม่ระบุรถ (Motor)
           </label>
           <select
             id="truck-select"
-            value={selectedTruckId}
-            onChange={(e) => onSelectTruckId(Number(e.target.value))}
+            value={selectedTruckId === null ? "none" : String(selectedTruckId)}
+            onChange={(e) => {
+              const v = e.target.value;
+              onSelectTruckId(v === "none" ? null : Number(v));
+            }}
             className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-semibold text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
           >
+            <option value="none">ไม่ระบุรถ (Motor only)</option>
             {truckSummaries.map(({ truck, tripCount }) => (
               <option key={truck.id} value={truck.id}>
                 {truck.driverName} {truck.licensePlate}
@@ -144,6 +189,17 @@ export function TripFormCard({
           </select>
 
           <div className="mt-2 flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() => onSelectTruckId(null)}
+              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
+                unspecifiedTruck
+                  ? "border-teal-600 bg-teal-600 text-white shadow-xs"
+                  : "border-teal-200 bg-teal-50 text-teal-800 hover:border-teal-300 hover:bg-teal-100"
+              }`}
+            >
+              ไม่ระบุรถ
+            </button>
             {truckSummaries.map(({ truck, tripCount }) => {
               const isSelected = truck.id === selectedTruckId;
               return (
@@ -176,39 +232,50 @@ export function TripFormCard({
               );
             })}
           </div>
+          {unspecifiedTruck && (
+            <p className="mt-1.5 text-[11px] font-semibold text-teal-700">
+              โหมด Motor: ไม่ใช้ทะเบียน/คนขับ — กรอกจำนวน Motor ในเที่ยวนี้
+            </p>
+          )}
         </div>
 
-        {/* TD / TB Quantity Inputs */}
         <div>
-          <div className="flex items-center justify-between mb-1.5">
+          <div className="flex items-center justify-between mb-1.5 gap-2 flex-wrap">
             <span className="text-xs font-bold text-slate-700">
               จำนวนที่ส่งในเที่ยวนี้ (ชิ้น)
             </span>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1 flex-wrap">
               <button
                 type="button"
-                onClick={() => applyPreset(72, 0)}
+                onClick={() => applyPreset(72, 0, 0)}
                 className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-200 cursor-pointer"
               >
                 TD 72
               </button>
               <button
                 type="button"
-                onClick={() => applyPreset(0, 72)}
+                onClick={() => applyPreset(0, 72, 0)}
                 className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-200 cursor-pointer"
               >
                 TB 72
               </button>
               <button
                 type="button"
-                onClick={() => applyPreset(36, 36)}
+                onClick={() => applyPreset(36, 36, 0)}
                 className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-200 cursor-pointer"
               >
                 36/36
               </button>
               <button
                 type="button"
-                onClick={() => applyPreset(0, 0)}
+                onClick={() => applyPreset(0, 0, 40)}
+                className="rounded-md bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-teal-800 hover:bg-teal-100 cursor-pointer"
+              >
+                Motor 40
+              </button>
+              <button
+                type="button"
+                onClick={() => applyPreset(0, 0, 0)}
                 className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500 hover:bg-slate-200 cursor-pointer"
               >
                 ล้าง
@@ -216,7 +283,7 @@ export function TripFormCard({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 focus-within:border-blue-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-blue-500/15">
               <label
                 htmlFor="td-qty-input"
@@ -269,12 +336,43 @@ export function TripFormCard({
                 className="mt-1 w-full bg-transparent text-2xl font-extrabold tabular-nums text-slate-900 focus:outline-none"
               />
             </div>
+
+            <div className="rounded-xl border border-teal-200 bg-teal-50/50 p-2.5 focus-within:border-teal-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-teal-500/15">
+              <label
+                htmlFor="motor-qty-input"
+                className="block text-xs font-bold text-teal-800"
+              >
+                Motor{" "}
+                <span className="font-mono text-[11px] font-medium text-teal-600">
+                  {PARTS.MOTOR.code}
+                </span>
+              </label>
+              <input
+                id="motor-qty-input"
+                type="number"
+                min={0}
+                step={1}
+                inputMode="numeric"
+                placeholder="0"
+                value={motorInput}
+                onChange={(e) => {
+                  setMotorInput(e.target.value);
+                  setFormError(null);
+                }}
+                className="mt-1 w-full bg-transparent text-2xl font-extrabold tabular-nums text-teal-900 focus:outline-none"
+              />
+              <p className="mt-0.5 text-[10px] font-semibold text-teal-700 tabular-nums">
+                ≈ {formatCarts(motorCarts)} รถคาท (1={MOTOR_PCS_PER_CART})
+                {motorCarts > MOTOR_CARTS_PER_TRUCK_HINT
+                  ? ` • เกินคำใบ้ ${MOTOR_CARTS_PER_TRUCK_HINT}`
+                  : ""}
+              </p>
+            </div>
           </div>
         </div>
 
-        {/* Live Trip Total Summary */}
         <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5">
-          <div className="flex items-center justify-between text-xs font-bold tabular-nums">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold tabular-nums">
             <span className="text-slate-700">
               รวมจำนวนเที่ยวนี้:{" "}
               <span className="text-sm font-extrabold text-slate-900">
@@ -286,12 +384,12 @@ export function TripFormCard({
               className="text-slate-500 font-semibold"
             >
               TD {(invalidNumbers ? 0 : tdQty).toLocaleString()} • TB{" "}
-              {(invalidNumbers ? 0 : tbQty).toLocaleString()}
+              {(invalidNumbers ? 0 : tbQty).toLocaleString()} • Motor{" "}
+              {(invalidNumbers ? 0 : motorQty).toLocaleString()}
             </span>
           </div>
         </div>
 
-        {/* Trip Status Selector */}
         <div>
           <span className="block text-xs font-bold text-slate-700 mb-1.5">
             สถานะเที่ยวรถ
@@ -328,7 +426,6 @@ export function TripFormCard({
           </div>
         </div>
 
-        {/* Departure Time + Note */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div>
             <label

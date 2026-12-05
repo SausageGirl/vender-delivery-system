@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { AlertTriangle, Save, X } from "lucide-react";
-import { PARTS, STATUS_META } from "@/lib/constants";
+import { formatCarts, pcsToCarts } from "@/lib/calculations";
+import { MOTOR_PCS_PER_CART, PARTS, STATUS_META } from "@/lib/constants";
 import type { DeliveryStatus, DeliveryTrip, Truck } from "@/lib/types";
 
 interface EditTripModalProps {
@@ -13,9 +14,10 @@ interface EditTripModalProps {
   onSave: (
     tripId: number,
     payload: {
-      truckId: number;
+      truckId: number | null;
       tdQty: number;
       tbQty: number;
+      motorQty: number;
       departureTime: string;
       status: DeliveryStatus;
       note: string;
@@ -32,9 +34,10 @@ export function EditTripModal({
   onClose,
   onSave,
 }: EditTripModalProps) {
-  const [truckId, setTruckId] = useState<number>(1);
+  const [truckId, setTruckId] = useState<number | null>(1);
   const [tdInput, setTdInput] = useState<string>("0");
   const [tbInput, setTbInput] = useState<string>("0");
+  const [motorInput, setMotorInput] = useState<string>("0");
   const [departureTime, setDepartureTime] = useState<string>("");
   const [status, setStatus] = useState<DeliveryStatus>("completed");
   const [note, setNote] = useState<string>("");
@@ -45,6 +48,7 @@ export function EditTripModal({
     setTruckId(trip.truckId);
     setTdInput(String(trip.tdQty));
     setTbInput(String(trip.tbQty));
+    setMotorInput(String(trip.motorQty));
     setDepartureTime(trip.departureTime || "");
     setStatus(trip.status);
     setNote(trip.note);
@@ -55,9 +59,15 @@ export function EditTripModal({
 
   const tdQty = tdInput === "" ? 0 : Number.parseInt(tdInput, 10);
   const tbQty = tbInput === "" ? 0 : Number.parseInt(tbInput, 10);
+  const motorQty = motorInput === "" ? 0 : Number.parseInt(motorInput, 10);
   const isInvalidNum =
-    Number.isNaN(tdQty) || Number.isNaN(tbQty) || tdQty < 0 || tbQty < 0;
-  const total = isInvalidNum ? 0 : tdQty + tbQty;
+    Number.isNaN(tdQty) ||
+    Number.isNaN(tbQty) ||
+    Number.isNaN(motorQty) ||
+    tdQty < 0 ||
+    tbQty < 0 ||
+    motorQty < 0;
+  const total = isInvalidNum ? 0 : tdQty + tbQty + motorQty;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,11 +75,16 @@ export function EditTripModal({
       setLocalError("กรุณากรอกจำนวนเป็นตัวเลขจำนวนเต็มตั้งแต่ 0 ขึ้นไป");
       return;
     }
+    if (tdQty + tbQty > 0 && truckId === null) {
+      setLocalError("เที่ยวที่มี TD/TB ต้องเลือกรถขนส่ง");
+      return;
+    }
     setLocalError(null);
     await onSave(trip.id, {
       truckId,
       tdQty,
       tbQty,
+      motorQty,
       departureTime,
       status,
       note,
@@ -93,7 +108,7 @@ export function EditTripModal({
               แก้ไขรายการเที่ยวที่ {trip.tripNumber}
             </h3>
             <p className="text-xs text-slate-500">
-              วันที่ {trip.deliveryDate} • กรอกจำนวนได้อย่างอิสระ
+              วันที่ {trip.deliveryDate} • Delivery part for D1 Dryer Line
             </p>
           </div>
           <button
@@ -108,13 +123,16 @@ export function EditTripModal({
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-              รถขนส่ง (พนักงานขับรถ — ทะเบียน)
+              รถขนส่ง / ไม่ระบุรถ (Motor)
             </label>
             <select
-              value={truckId}
-              onChange={(e) => setTruckId(Number(e.target.value))}
+              value={truckId === null ? "none" : String(truckId)}
+              onChange={(e) =>
+                setTruckId(e.target.value === "none" ? null : Number(e.target.value))
+              }
               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
             >
+              <option value="none">ไม่ระบุรถ (Motor only)</option>
               {trucks.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.driverName} {t.licensePlate}
@@ -123,10 +141,10 @@ export function EditTripModal({
             </select>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-3 gap-3">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                {PARTS.TD.label} ({PARTS.TD.code})
+                {PARTS.TD.label}
               </label>
               <input
                 type="number"
@@ -140,7 +158,7 @@ export function EditTripModal({
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                {PARTS.TB.label} ({PARTS.TB.code})
+                {PARTS.TB.label}
               </label>
               <input
                 type="number"
@@ -152,55 +170,31 @@ export function EditTripModal({
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-base font-bold tabular-nums text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
               />
             </div>
-          </div>
-
-          <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-700">
-            <div className="flex items-center justify-between font-semibold tabular-nums">
-              <span>
-                รวมจำนวนเที่ยวนี้:{" "}
-                <span className="text-sm font-extrabold text-slate-900">
-                  {total.toLocaleString()} ชิ้น
-                </span>
-              </span>
-              <span className="text-slate-500">
-                TD {(isInvalidNum ? 0 : tdQty).toLocaleString()} • TB{" "}
-                {(isInvalidNum ? 0 : tbQty).toLocaleString()}
-              </span>
+            <div>
+              <label className="block text-xs font-semibold text-teal-800 mb-1">
+                Motor
+              </label>
+              <input
+                type="number"
+                min={0}
+                step={1}
+                inputMode="numeric"
+                value={motorInput}
+                onChange={(e) => setMotorInput(e.target.value)}
+                className="w-full rounded-lg border border-teal-300 bg-teal-50/40 px-3 py-2 text-base font-bold tabular-nums text-teal-900 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
+              />
+              <p className="mt-0.5 text-[10px] text-teal-700 tabular-nums">
+                ≈ {formatCarts(pcsToCarts(isInvalidNum ? 0 : motorQty))} รถคาท
+                (1={MOTOR_PCS_PER_CART})
+              </p>
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-              สถานะเที่ยวรถ
-            </label>
-            <div className="grid grid-cols-3 gap-2">
-              {STATUSES.map((st) => {
-                const active = status === st;
-                const activeClasses =
-                  st === "completed"
-                    ? "border-emerald-500 bg-emerald-50 text-emerald-800"
-                    : st === "in_progress"
-                      ? "border-amber-500 bg-amber-50 text-amber-800"
-                      : "border-rose-500 bg-rose-50 text-rose-800";
-                return (
-                  <button
-                    key={st}
-                    type="button"
-                    onClick={() => setStatus(st)}
-                    className={`rounded-lg border px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
-                      active
-                        ? activeClasses
-                        : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                    }`}
-                  >
-                    {STATUS_META[st].label}
-                  </button>
-                );
-              })}
-            </div>
+          <div className="rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-xs font-bold tabular-nums text-slate-700">
+            รวมเที่ยวนี้: {total.toLocaleString()} ชิ้น
           </div>
 
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 เวลารถออก
@@ -209,46 +203,62 @@ export function EditTripModal({
                 type="time"
                 value={departureTime}
                 onChange={(e) => setDepartureTime(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm font-semibold tabular-nums text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold tabular-nums focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
               />
             </div>
-            <div className="col-span-2">
+            <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                หมายเหตุ (ถ้ามี)
+                สถานะ
               </label>
-              <input
-                type="text"
-                maxLength={300}
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder="เช่น มี Small part, ส่งด่วน..."
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-              />
+              <select
+                value={status}
+                onChange={(e) => setStatus(e.target.value as DeliveryStatus)}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+              >
+                {STATUSES.map((st) => (
+                  <option key={st} value={st}>
+                    {STATUS_META[st].label}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
 
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              หมายเหตุ
+            </label>
+            <input
+              type="text"
+              maxLength={300}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+            />
+          </div>
+
           {localError && (
-            <div className="flex items-center gap-2 rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-medium text-rose-700">
+            <div className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
               <AlertTriangle className="h-4 w-4 shrink-0" />
-              <span>{localError}</span>
+              {localError}
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-2 pt-1">
+          <div className="flex justify-end gap-2 pt-1">
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
             >
               ยกเลิก
             </button>
             <button
               type="submit"
-              disabled={saving || isInvalidNum}
-              className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50 cursor-pointer"
+              disabled={saving}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white hover:bg-blue-500 disabled:opacity-50 cursor-pointer"
             >
               <Save className="h-4 w-4" />
-              <span>{saving ? "กำลังบันทึก..." : "บันทึกการแก้ไข"}</span>
+              {saving ? "กำลังบันทึก..." : "บันทึก"}
             </button>
           </div>
         </form>

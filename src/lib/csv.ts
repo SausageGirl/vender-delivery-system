@@ -26,7 +26,7 @@ export function buildDailyCsv(data: DailyDataResponse): string {
 
   lines.push(
     rowToCsv([
-      { v: "รายงานการส่งงานเข้า LG | LINE DRYER - PART TUB DRUM" },
+      { v: "Delivery part for D1 Dryer Line" },
     ]),
   );
   lines.push(
@@ -41,7 +41,7 @@ export function buildDailyCsv(data: DailyDataResponse): string {
     rowToCsv([
       { v: "จำนวนเที่ยวทั้งหมด" },
       { v: summary.totalTrips },
-      { v: "สถานะรถขนส่ง (11 คัน)" },
+      { v: `สถานะรถขนส่ง (${summary.truckStatusCounts.total} คัน)` },
       {
         v: `ส่งจบ ${summary.truckStatusCounts.completed} / ส่งอยู่ ${summary.truckStatusCounts.in_progress} / รอส่ง ${summary.truckStatusCounts.waiting}`,
       },
@@ -94,7 +94,21 @@ export function buildDailyCsv(data: DailyDataResponse): string {
   );
   lines.push(
     rowToCsv([
-      { v: "TD + TB" },
+      { v: PARTS.MOTOR.code },
+      { v: PARTS.MOTOR.label },
+      { v: summary.motorPlan },
+      { v: summary.motorStockLg },
+      { v: summary.motorNg },
+      { v: summary.motorNetToDeliver },
+      { v: summary.motorDelivered },
+      { v: summary.motorGap },
+      { v: `${summary.motorProgressPct}%` },
+      { v: STATUS_META[summary.motorStatus].label },
+    ]),
+  );
+  lines.push(
+    rowToCsv([
+      { v: "TD + TB + Motor" },
       { v: "รวมทั้งหมด" },
       { v: summary.totalPlan },
       { v: summary.totalStockLg },
@@ -116,9 +130,11 @@ export function buildDailyCsv(data: DailyDataResponse): string {
       { v: "ชื่อพนักงานขับรถ" },
       { v: `TD (${PARTS.TD.code})` },
       { v: `TB (${PARTS.TB.code})` },
+      { v: `Motor (${PARTS.MOTOR.code})` },
       { v: "รวมจำนวน /เที่ยว" },
       { v: "Gap TD" },
       { v: "Gap TB" },
+      { v: "Gap Motor" },
       { v: "เวลารถออก" },
       { v: "สถานะเที่ยว" },
       { v: "หมายเหตุ" },
@@ -133,13 +149,15 @@ export function buildDailyCsv(data: DailyDataResponse): string {
       lines.push(
         rowToCsv([
           { v: trip.tripNumber },
-          { v: trip.licensePlate, text: true },
-          { v: trip.driverName, text: true },
+          { v: trip.truckId === null ? "ไม่ระบุรถ" : trip.licensePlate, text: true },
+          { v: trip.truckId === null ? "ไม่ระบุรถ" : trip.driverName, text: true },
           { v: trip.tdQty },
           { v: trip.tbQty },
+          { v: trip.motorQty },
           { v: trip.totalQty },
           { v: trip.runningGapTd },
           { v: trip.runningGapTb },
+          { v: trip.runningGapMotor },
           { v: trip.departureTime || formatBangkokTime(trip.createdAt).slice(0, 5), text: true },
           { v: STATUS_META[trip.status].label },
           { v: trip.note, text: true },
@@ -150,7 +168,9 @@ export function buildDailyCsv(data: DailyDataResponse): string {
   }
   lines.push("");
 
-  lines.push(rowToCsv([{ v: "สรุปรายคันรถขนส่ง (11 คัน)" }]));
+  lines.push(
+    rowToCsv([{ v: `สรุปรายคันรถขนส่ง (${summary.truckStatusCounts.total} คัน)` }]),
+  );
   lines.push(
     rowToCsv([
       { v: "ลำดับ" },

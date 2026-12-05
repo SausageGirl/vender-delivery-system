@@ -7,14 +7,11 @@ import {
   buildPrintReportTitle,
   cartsToPcs,
   computeDailySummary,
-  computeMotorDailySummary,
   defaultTripStatus,
   formatBangkokCompactHHmm,
   formatCarts,
   nextTripStatus,
   pcsToCarts,
-  validateMotorBeginStock,
-  validateMotorInboundQty,
   validatePlanQuantities,
   validateTripQuantities,
 } from "../src/lib/calculations";
@@ -25,14 +22,6 @@ import {
   SEEDED_TRUCKS,
 } from "../src/lib/constants";
 import { buildDailyCsv, escapeCsvCell } from "../src/lib/csv";
-import { buildMotorDailyCsv } from "../src/lib/motorCsv";
-import {
-  createMotorInbound,
-  deleteMotorInbound,
-  getMotorDailyData,
-  updateMotorInbound,
-  upsertMotorDailyPlan,
-} from "../src/lib/motorRepository";
 import {
   createTrip,
   deleteTrip,
@@ -43,20 +32,51 @@ import {
 } from "../src/lib/repository";
 
 test("trip quantity validation allows free non-negative integers per round without a 72 cap", () => {
-  assert.deepEqual(validateTripQuantities(72, 0), { ok: true, tdQty: 72, tbQty: 0 });
-  assert.deepEqual(validateTripQuantities(0, 72), { ok: true, tdQty: 0, tbQty: 72 });
-  assert.deepEqual(validateTripQuantities(36, 36), { ok: true, tdQty: 36, tbQty: 36 });
-  assert.deepEqual(validateTripQuantities(0, 0), { ok: true, tdQty: 0, tbQty: 0 });
-  assert.deepEqual(validateTripQuantities(150, 80), { ok: true, tdQty: 150, tbQty: 80 });
-  assert.deepEqual(validateTripQuantities(200, 0), { ok: true, tdQty: 200, tbQty: 0 });
+  assert.deepEqual(validateTripQuantities(72, 0), {
+    ok: true,
+    tdQty: 72,
+    tbQty: 0,
+    motorQty: 0,
+  });
+  assert.deepEqual(validateTripQuantities(0, 72, 40), {
+    ok: true,
+    tdQty: 0,
+    tbQty: 72,
+    motorQty: 40,
+  });
+  assert.deepEqual(validateTripQuantities(36, 36), {
+    ok: true,
+    tdQty: 36,
+    tbQty: 36,
+    motorQty: 0,
+  });
+  assert.deepEqual(validateTripQuantities(0, 0, 0), {
+    ok: true,
+    tdQty: 0,
+    tbQty: 0,
+    motorQty: 0,
+  });
+  assert.deepEqual(validateTripQuantities(150, 80, 20), {
+    ok: true,
+    tdQty: 150,
+    tbQty: 80,
+    motorQty: 20,
+  });
+  assert.deepEqual(validateTripQuantities(200, 0), {
+    ok: true,
+    tdQty: 200,
+    tbQty: 0,
+    motorQty: 0,
+  });
 
   assert.equal(validateTripQuantities(-1, 10).ok, false);
   assert.equal(validateTripQuantities(10, -5).ok, false);
   assert.equal(validateTripQuantities(10.5, 10).ok, false);
+  assert.equal(validateTripQuantities(0, 0, -1).ok, false);
 });
 
 test("plan, Stock LG, and NG validation enforces non-negative bounded integers", () => {
-  assert.deepEqual(validatePlanQuantities(1000, 268, 800, 176, 50, 12), {
+  assert.deepEqual(validatePlanQuantities(1000, 268, 800, 176, 50, 12, 400, 80, 0), {
     ok: true,
     tdPlan: 1000,
     tbPlan: 268,
@@ -64,6 +84,9 @@ test("plan, Stock LG, and NG validation enforces non-negative bounded integers",
     tbStockLg: 176,
     tdNg: 50,
     tbNg: 12,
+    motorPlan: 400,
+    motorStockLg: 80,
+    motorNg: 0,
   });
   assert.deepEqual(validatePlanQuantities(1000, 268, 800, 176), {
     ok: true,
@@ -73,6 +96,9 @@ test("plan, Stock LG, and NG validation enforces non-negative bounded integers",
     tbStockLg: 176,
     tdNg: 0,
     tbNg: 0,
+    motorPlan: 0,
+    motorStockLg: 0,
+    motorNg: 0,
   });
   assert.equal(validatePlanQuantities(-1, 100, 0, 0, 0, 0).ok, false);
   assert.equal(validatePlanQuantities(100, 100, -5, 0, 0, 0).ok, false);
@@ -80,11 +106,13 @@ test("plan, Stock LG, and NG validation enforces non-negative bounded integers",
   assert.equal(validatePlanQuantities(100, 100, 0, 0, 0, -3).ok, false);
   assert.equal(validatePlanQuantities(100, 100001, 0, 0, 0, 0).ok, false);
   assert.equal(validatePlanQuantities(100, 100, 0, 0, 100001, 0).ok, false);
+  assert.equal(validatePlanQuantities(100, 100, 0, 0, 0, 0, -1).ok, false);
 });
 
 test("trip status defaults and quick toggle cycle", () => {
   assert.equal(defaultTripStatus(36, 36), "completed");
   assert.equal(defaultTripStatus(0, 0), "waiting");
+  assert.equal(defaultTripStatus(0, 0, 40), "completed");
   assert.equal(nextTripStatus("waiting"), "in_progress");
   assert.equal(nextTripStatus("in_progress"), "completed");
   assert.equal(nextTripStatus("completed"), "waiting");
@@ -100,6 +128,9 @@ test("NG math: Plan 1000, Stock LG 800, NG 50 => ต้องส่งเพิ�
     tbStockLg: 0,
     tdNg: 50,
     tbNg: 0,
+    motorPlan: 0,
+    motorStockLg: 0,
+    motorNg: 0,
     updatedAt: null,
   };
 
@@ -123,10 +154,12 @@ test("NG math: Plan 1000, Stock LG 800, NG 50 => ต้องส่งเพิ�
       licensePlate: "72-5853",
       tdQty: 100,
       tbQty: 0,
+      motorQty: 0,
       totalQty: 100,
       remainingCapacity: 0,
       runningGapTd: 0,
       runningGapTb: 0,
+      runningGapMotor: 0,
       departureTime: "07:30",
       status: "completed" as const,
       note: "",
@@ -142,10 +175,12 @@ test("NG math: Plan 1000, Stock LG 800, NG 50 => ต้องส่งเพิ�
       licensePlate: "72-4615",
       tdQty: 150,
       tbQty: 0,
+      motorQty: 0,
       totalQty: 150,
       remainingCapacity: 0,
       runningGapTd: 0,
       runningGapTb: 0,
+      runningGapMotor: 0,
       departureTime: "08:00",
       status: "completed" as const,
       note: "",
@@ -174,6 +209,9 @@ test("NG math: Plan 1000, Stock LG 800, NG 50 => ต้องส่งเพิ�
       tbStockLg: 0,
       tdNg: 50,
       tbNg: 0,
+      motorPlan: 0,
+      motorStockLg: 0,
+      motorNg: 0,
       updatedAt: null,
     },
     trucks,
@@ -198,6 +236,9 @@ test("Stock LG math with NG=0 matches Excel sheet exactly", () => {
     tbStockLg: 176,
     tdNg: 0,
     tbNg: 0,
+    motorPlan: 0,
+    motorStockLg: 0,
+    motorNg: 0,
     updatedAt: null,
   };
   const excelSeq: Array<[number, number]> = [
@@ -221,10 +262,12 @@ test("Stock LG math with NG=0 matches Excel sheet exactly", () => {
     licensePlate: "72-4615",
     tdQty,
     tbQty,
+    motorQty: 0,
     totalQty: tdQty + tbQty,
     remainingCapacity: 72 - (tdQty + tbQty),
     runningGapTd: 0,
     runningGapTb: 0,
+    runningGapMotor: 0,
     departureTime: "07:30",
     status: "completed" as const,
     note: "",
@@ -257,7 +300,7 @@ test("repository persists Stock LG + NG per date, running gaps, free qty, and CS
   const dateB = "2026-11-28";
 
   const initial = await getDailyData(dateA);
-  assert.equal(initial.trucks.length, 11);
+  assert.equal(initial.trucks.length, SEEDED_TRUCKS.length);
   for (let i = 0; i < SEEDED_TRUCKS.length; i += 1) {
     assert.equal(initial.trucks[i].driverName, SEEDED_TRUCKS[i].driverName);
     assert.equal(initial.trucks[i].licensePlate, SEEDED_TRUCKS[i].licensePlate);
@@ -382,119 +425,171 @@ test("repository persists Stock LG + NG per date, running gaps, free qty, and CS
   assert.equal(escapeCsvCell('a,"b"\nc'), '"a,""b""\nc"');
 });
 
-test("Motor New Motech pcs↔cart conversion and summary math", () => {
+test("Motor New Motech pcs↔cart and unified Gap math (Stock LG = Begin stock)", () => {
   assert.equal(MOTOR_PCS_PER_CART, 40);
   assert.equal(PARTS.MOTOR.code, "EAU39302545");
   assert.equal(pcsToCarts(40), 1);
-  assert.equal(pcsToCarts(0), 0);
   assert.equal(pcsToCarts(100), 2.5);
-  assert.equal(pcsToCarts(360), 9);
-  assert.equal(cartsToPcs(1), 40);
   assert.equal(cartsToPcs(8.5), 340);
   assert.equal(formatCarts(2.5), "2.5");
-  assert.equal(formatCarts(9), "9");
 
-  assert.deepEqual(validateMotorBeginStock(120), { ok: true, beginStock: 120 });
-  assert.equal(validateMotorBeginStock(-1).ok, false);
-  assert.equal(validateMotorBeginStock(1.5).ok, false);
-  assert.equal(validateMotorInboundQty(80).ok, true);
-  assert.equal(validateMotorInboundQty(-5).ok, false);
+  const trucks = SEEDED_TRUCKS.map((t) => ({ ...t }));
+  const plan = {
+    deliveryDate: "2026-12-05",
+    tdPlan: 0,
+    tbPlan: 0,
+    tdStockLg: 0,
+    tbStockLg: 0,
+    tdNg: 0,
+    tbNg: 0,
+    motorPlan: 400,
+    motorStockLg: 80,
+    motorNg: 0,
+    updatedAt: null,
+  };
+  const before = computeDailySummary(plan, trucks, []);
+  assert.equal(before.motorNetToDeliver, 320);
+  assert.equal(before.motorGap, -320);
+  assert.equal(before.motorStatus, "waiting");
 
-  // Begin 80, inbound 120 + 200 = 320 → summary In = 320, End = 400
-  const summary = computeMotorDailySummary(80, [120, 200]);
-  assert.equal(summary.beginStock, 80);
-  assert.equal(summary.beginStockCarts, 2);
-  assert.equal(summary.totalIn, 320);
-  assert.equal(summary.totalInCarts, 8);
-  assert.equal(summary.deliverySummary, 320); // สรุปยอดส่งงาน = รวม In
-  assert.equal(summary.endStock, 400); // Begin + In
-  assert.equal(summary.endStockCarts, 10);
-  assert.equal(summary.entryCount, 2);
-  assert.equal(summary.overCartCapacityHint, false);
+  const trips = [
+    {
+      id: 1,
+      deliveryDate: "2026-12-05",
+      tripNumber: 1,
+      truckId: null,
+      driverName: "ไม่ระบุรถ",
+      licensePlate: "ไม่ระบุรถ",
+      tdQty: 0,
+      tbQty: 0,
+      motorQty: 120,
+      totalQty: 120,
+      remainingCapacity: 72,
+      runningGapTd: 0,
+      runningGapTb: 0,
+      runningGapMotor: 0,
+      departureTime: "08:30",
+      status: "completed" as const,
+      note: "รอบเช้า",
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    },
+    {
+      id: 2,
+      deliveryDate: "2026-12-05",
+      tripNumber: 2,
+      truckId: null,
+      driverName: "ไม่ระบุรถ",
+      licensePlate: "ไม่ระบุรถ",
+      tdQty: 0,
+      tbQty: 0,
+      motorQty: 200,
+      totalQty: 200,
+      remainingCapacity: 72,
+      runningGapTd: 0,
+      runningGapTb: 0,
+      runningGapMotor: 0,
+      departureTime: "13:00",
+      status: "completed" as const,
+      note: "",
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    },
+  ];
+  const withGaps = attachRunningGaps(plan, trips);
+  assert.equal(withGaps[0].runningGapMotor, -200);
+  assert.equal(withGaps[1].runningGapMotor, 0);
 
-  // Soft capacity hint when total inbound carts > 9 (360 pcs = 9 carts is OK; 400 = 10 warns)
-  const atHint = computeMotorDailySummary(0, [360]);
-  assert.equal(atHint.totalInCarts, MOTOR_CARTS_PER_TRUCK_HINT);
-  assert.equal(atHint.overCartCapacityHint, false);
-  const overHint = computeMotorDailySummary(0, [400]);
-  assert.equal(overHint.totalInCarts, 10);
-  assert.equal(overHint.overCartCapacityHint, true);
+  const after = computeDailySummary(plan, trucks, withGaps);
+  assert.equal(after.motorDelivered, 320);
+  assert.equal(after.motorCartsDelivered, 8);
+  assert.equal(after.motorGap, 0);
+  assert.equal(after.motorStatus, "completed");
+  assert.equal(after.motorOverCartHint, false);
+
+  const over = computeDailySummary(
+    { ...plan, motorPlan: 0, motorStockLg: 0 },
+    trucks,
+    [
+      {
+        ...trips[0],
+        motorQty: 400,
+        totalQty: 400,
+      },
+    ],
+  );
+  assert.equal(over.motorCartsDelivered, 10);
+  assert.equal(over.motorOverCartHint, true);
+  assert.ok(over.motorCartsDelivered > MOTOR_CARTS_PER_TRUCK_HINT);
 });
 
-test("Motor repository persists begin stock + round-based inbound (no plate/driver)", async () => {
+test("Motor unified trips use ไม่ระบุรถ and appear in daily CSV", async () => {
   delete process.env.DATABASE_URL;
 
   const date = "2026-12-05";
-  const initial = await getMotorDailyData(date);
-  assert.equal(initial.plan.beginStock, 0);
-  assert.equal(initial.entries.length, 0);
-  assert.equal(initial.summary.endStock, 0);
-
-  const afterBegin = await upsertMotorDailyPlan({ date, beginStock: 80 });
-  assert.equal(afterBegin.plan.beginStock, 80);
-  assert.equal(afterBegin.summary.beginStockCarts, 2);
-  assert.equal(afterBegin.summary.endStock, 80);
+  const afterPlan = await upsertDailyPlan({
+    date,
+    tdPlan: 0,
+    tbPlan: 0,
+    motorPlan: 400,
+    motorStockLg: 80,
+  });
+  assert.equal(afterPlan.plan.motorStockLg, 80);
+  assert.equal(afterPlan.summary.motorGap, -320);
 
   await assert.rejects(
-    () => createMotorInbound({ date, qtyPcs: -10 }),
+    () =>
+      createTrip({
+        date,
+        truckId: null,
+        tdQty: 10,
+        tbQty: 0,
+        motorQty: 0,
+      }),
     (err: unknown) => err instanceof DomainError && err.statusCode === 400,
   );
 
-  const e1 = await createMotorInbound({
+  const m1 = await createTrip({
     date,
-    qtyPcs: 120,
-    arrivalTime: "08:30",
+    truckId: null,
+    tdQty: 0,
+    tbQty: 0,
+    motorQty: 120,
+    departureTime: "08:30",
     note: "รอบเช้า",
   });
-  assert.equal(e1.data.entries.length, 1);
-  assert.equal(e1.data.entries[0].roundNumber, 1);
-  assert.equal(e1.data.entries[0].qtyPcs, 120);
-  assert.equal(e1.data.entries[0].qtyCarts, 3);
-  assert.equal(e1.data.entries[0].arrivalTime, "08:30");
-  assert.equal(e1.data.summary.totalIn, 120);
-  assert.equal(e1.data.summary.deliverySummary, 120);
-  assert.equal(e1.data.summary.endStock, 200);
+  assert.equal(m1.data.trips[0].truckId, null);
+  assert.equal(m1.data.trips[0].licensePlate, "ไม่ระบุรถ");
+  assert.equal(m1.data.trips[0].motorQty, 120);
+  assert.equal(m1.data.summary.motorDelivered, 120);
+  assert.equal(m1.data.summary.motorCartsDelivered, 3);
 
-  const e2 = await createMotorInbound({
+  const m2 = await createTrip({
     date,
-    qtyPcs: 280,
-    arrivalTime: "13:00",
-    note: "เกินคำใบ้ความจุ",
+    truckId: null,
+    tdQty: 0,
+    tbQty: 0,
+    motorQty: 280,
+    departureTime: "13:00",
   });
-  assert.equal(e2.data.entries[1].roundNumber, 2);
-  assert.equal(e2.data.summary.totalIn, 400);
-  assert.equal(e2.data.summary.totalInCarts, 10);
-  assert.equal(e2.data.summary.overCartCapacityHint, true);
-  assert.equal(e2.data.summary.endStock, 480);
+  assert.equal(m2.data.summary.motorDelivered, 400);
+  assert.equal(m2.data.summary.motorOverCartHint, true);
 
-  const edited = await updateMotorInbound(e2.createdEntryId, {
-    qtyPcs: 200,
-  });
-  assert.equal(edited.summary.totalIn, 320);
-  assert.equal(edited.summary.totalInCarts, 8);
-  assert.equal(edited.summary.overCartCapacityHint, false);
-  assert.equal(edited.summary.endStock, 400);
-  assert.equal(edited.entries[1].roundNumber, 2);
+  const edited = await updateTrip(m2.createdTripId, { motorQty: 200 });
+  assert.equal(edited.summary.motorDelivered, 320);
+  assert.equal(edited.summary.motorGap, 0);
+  assert.equal(edited.summary.motorOverCartHint, false);
 
-  const csv = buildMotorDailyCsv(edited);
-  assert.ok(csv.startsWith("\uFEFF"));
+  const csv = buildDailyCsv(edited);
+  assert.ok(csv.includes("Delivery part for D1 Dryer Line"));
   assert.ok(csv.includes(PARTS.MOTOR.code));
-  assert.ok(csv.includes("Begin stock"));
-  assert.ok(csv.includes("Ending / on-hand (= Begin + In)"));
-  assert.ok(csv.includes("รอบที่"));
-  assert.ok(csv.includes("เวลาส่งงาน"));
-  assert.ok(!csv.includes("ทะเบียน"));
+  assert.ok(csv.includes("ไม่ระบุรถ"));
   assert.ok(csv.includes("รอบเช้า"));
 
-  const afterDel = await deleteMotorInbound(e1.createdEntryId);
-  assert.equal(afterDel.entries.length, 1);
-  assert.equal(afterDel.entries[0].roundNumber, 1);
-  assert.equal(afterDel.summary.totalIn, 200);
-  assert.equal(afterDel.summary.endStock, 280);
-
-  // Tub/Drum daily data remains independent
-  const tub = await getDailyData(date);
-  assert.equal(tub.trips.length, 0);
+  const afterDel = await deleteTrip(m1.createdTripId);
+  assert.equal(afterDel.trips.length, 1);
+  assert.equal(afterDel.trips[0].tripNumber, 1);
+  assert.equal(afterDel.summary.motorDelivered, 200);
 });
 
 test("export filenames format Asia/Bangkok HHmm (UTC+7) including midnight rollover", () => {

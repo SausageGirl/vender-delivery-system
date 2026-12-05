@@ -61,6 +61,9 @@ export const SEEDED_TRUCKS = [
   { id: 9, driverName: "นายสุพจน์", licensePlate: "72-9016", capacity: 72, displayOrder: 9 },
   { id: 10, driverName: "นายประกฤษฏิ์", licensePlate: "72-0042", capacity: 72, displayOrder: 10 },
   { id: 11, driverName: "นายสุนันต์", licensePlate: "72-5313", capacity: 72, displayOrder: 11 },
+  { id: 12, driverName: "ไม่ระบุ", licensePlate: "68-6593", capacity: 72, displayOrder: 12 },
+  { id: 13, driverName: "ไม่ระบุ", licensePlate: "70-5036", capacity: 72, displayOrder: 13 },
+  { id: 14, driverName: "ไม่ระบุ", licensePlate: "83-4662", capacity: 72, displayOrder: 14 },
 ] as const;
 
 export const BANGKOK_TIMEZONE = "Asia/Bangkok";

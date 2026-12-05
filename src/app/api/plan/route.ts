@@ -23,6 +23,9 @@ export async function PUT(request: Request) {
       tbStockLg: body.tbStockLg,
       tdNg: body.tdNg,
       tbNg: body.tbNg,
+      motorPlan: body.motorPlan,
+      motorStockLg: body.motorStockLg,
+      motorNg: body.motorNg,
     });
     return jsonOk(data);
   } catch (error) {

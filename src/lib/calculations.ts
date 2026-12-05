@@ -10,7 +10,6 @@ import type {
   DailySummary,
   DeliveryStatus,
   DeliveryTrip,
-  MotorDailySummary,
   Truck,
   TruckDailySummary,
 } from "./types";
@@ -165,14 +164,21 @@ export function nextTripStatus(current: DeliveryStatus): DeliveryStatus {
   return "waiting";
 }
 
-export function defaultTripStatus(tdQty: number, tbQty: number): DeliveryStatus {
-  return tdQty + tbQty > 0 ? "completed" : "waiting";
+export function defaultTripStatus(
+  tdQty: number,
+  tbQty: number,
+  motorQty = 0,
+): DeliveryStatus {
+  return tdQty + tbQty + motorQty > 0 ? "completed" : "waiting";
 }
 
 export function validateTripQuantities(
   tdQty: unknown,
   tbQty: unknown,
-): { ok: true; tdQty: number; tbQty: number } | { ok: false; error: string } {
+  motorQty: unknown = 0,
+):
+  | { ok: true; tdQty: number; tbQty: number; motorQty: number }
+  | { ok: false; error: string } {
   if (
     typeof tdQty !== "number" ||
     !Number.isInteger(tdQty) ||
@@ -195,7 +201,18 @@ export function validateTripQuantities(
       error: `จำนวน TB (AJQ75298114) ต้องเป็นจำนวนเต็มระหว่าง 0 ถึง ${MAX_PLAN_QTY.toLocaleString()}`,
     };
   }
-  return { ok: true, tdQty, tbQty };
+  if (
+    typeof motorQty !== "number" ||
+    !Number.isInteger(motorQty) ||
+    motorQty < 0 ||
+    motorQty > MAX_PLAN_QTY
+  ) {
+    return {
+      ok: false,
+      error: `จำนวน Motor (EAU39302545) ต้องเป็นจำนวนเต็มระหว่าง 0 ถึง ${MAX_PLAN_QTY.toLocaleString()}`,
+    };
+  }
+  return { ok: true, tdQty, tbQty, motorQty };
 }
 
 export function validatePlanQuantities(
@@ -205,6 +222,9 @@ export function validatePlanQuantities(
   tbStockLg: unknown = 0,
   tdNg: unknown = 0,
   tbNg: unknown = 0,
+  motorPlan: unknown = 0,
+  motorStockLg: unknown = 0,
+  motorNg: unknown = 0,
 ):
   | {
       ok: true;
@@ -214,6 +234,9 @@ export function validatePlanQuantities(
       tbStockLg: number;
       tdNg: number;
       tbNg: number;
+      motorPlan: number;
+      motorStockLg: number;
+      motorNg: number;
     }
   | { ok: false; error: string } {
   const fields: Array<{ label: string; value: unknown }> = [
@@ -223,6 +246,9 @@ export function validatePlanQuantities(
     { label: "Stock LG (TB)", value: tbStockLg },
     { label: "NG งานเสีย (TD)", value: tdNg },
     { label: "NG งานเสีย (TB)", value: tbNg },
+    { label: "แผน Motor", value: motorPlan },
+    { label: "Begin stock / Stock LG (Motor)", value: motorStockLg },
+    { label: "NG งานเสีย (Motor)", value: motorNg },
   ];
   for (const field of fields) {
     if (
@@ -245,6 +271,9 @@ export function validatePlanQuantities(
     tbStockLg: tbStockLg as number,
     tdNg: tdNg as number,
     tbNg: tbNg as number,
+    motorPlan: motorPlan as number,
+    motorStockLg: motorStockLg as number,
+    motorNg: motorNg as number,
   };
 }
 
@@ -303,13 +332,16 @@ export function attachRunningGaps(
 ): DeliveryTrip[] {
   let runningGapTd = plan.tdStockLg - plan.tdNg - plan.tdPlan;
   let runningGapTb = plan.tbStockLg - plan.tbNg - plan.tbPlan;
+  let runningGapMotor = plan.motorStockLg - plan.motorNg - plan.motorPlan;
   return trips.map((trip) => {
     runningGapTd += trip.tdQty;
     runningGapTb += trip.tbQty;
+    runningGapMotor += trip.motorQty;
     return {
       ...trip,
       runningGapTd,
       runningGapTb,
+      runningGapMotor,
     };
   });
 }
@@ -339,65 +371,6 @@ export function formatCarts(carts: number): string {
   });
 }
 
-export function validateMotorBeginStock(
-  beginStock: unknown,
-): { ok: true; beginStock: number } | { ok: false; error: string } {
-  if (
-    typeof beginStock !== "number" ||
-    !Number.isInteger(beginStock) ||
-    beginStock < 0 ||
-    beginStock > MAX_PLAN_QTY
-  ) {
-    return {
-      ok: false,
-      error: `Begin stock ต้องเป็นจำนวนเต็มระหว่าง 0 ถึง ${MAX_PLAN_QTY.toLocaleString()} ชิ้น`,
-    };
-  }
-  return { ok: true, beginStock };
-}
-
-export function validateMotorInboundQty(
-  qtyPcs: unknown,
-): { ok: true; qtyPcs: number } | { ok: false; error: string } {
-  if (
-    typeof qtyPcs !== "number" ||
-    !Number.isInteger(qtyPcs) ||
-    qtyPcs < 0 ||
-    qtyPcs > MAX_PLAN_QTY
-  ) {
-    return {
-      ok: false,
-      error: `ยอดส่งงานเข้าต้องเป็นจำนวนเต็มระหว่าง 0 ถึง ${MAX_PLAN_QTY.toLocaleString()} ชิ้น`,
-    };
-  }
-  return { ok: true, qtyPcs };
-}
-
-/**
- * Motor New Motech (inbound-only) daily summary.
- * สรุปยอดส่งงานวันนี้ = รวมยอดส่งงานเข้า
- * Ending / on-hand = Begin stock + ยอดส่งงานเข้า
- */
-export function computeMotorDailySummary(
-  beginStock: number,
-  inboundQtyList: number[],
-): MotorDailySummary {
-  const totalIn = inboundQtyList.reduce((sum, qty) => sum + qty, 0);
-  const totalInCarts = pcsToCarts(totalIn);
-  return {
-    beginStock,
-    beginStockCarts: pcsToCarts(beginStock),
-    totalIn,
-    totalInCarts,
-    deliverySummary: totalIn,
-    deliverySummaryCarts: totalInCarts,
-    endStock: beginStock + totalIn,
-    endStockCarts: pcsToCarts(beginStock + totalIn),
-    entryCount: inboundQtyList.length,
-    overCartCapacityHint: totalInCarts > MOTOR_CARTS_PER_TRUCK_HINT,
-  };
-}
-
 export function computeDailySummary(
   plan: DailyPlan,
   trucks: Truck[],
@@ -405,47 +378,61 @@ export function computeDailySummary(
 ): DailySummary {
   const tdPlan = plan.tdPlan;
   const tbPlan = plan.tbPlan;
-  const totalPlan = tdPlan + tbPlan;
+  const motorPlan = plan.motorPlan;
+  const totalPlan = tdPlan + tbPlan + motorPlan;
 
   const tdStockLg = plan.tdStockLg;
   const tbStockLg = plan.tbStockLg;
-  const totalStockLg = tdStockLg + tbStockLg;
+  const motorStockLg = plan.motorStockLg;
+  const totalStockLg = tdStockLg + tbStockLg + motorStockLg;
 
   const tdNg = plan.tdNg;
   const tbNg = plan.tbNg;
-  const totalNg = tdNg + tbNg;
+  const motorNg = plan.motorNg;
+  const totalNg = tdNg + tbNg + motorNg;
 
   const tdNetToDeliver = Math.max(0, tdPlan - tdStockLg + tdNg);
   const tbNetToDeliver = Math.max(0, tbPlan - tbStockLg + tbNg);
-  const totalNetToDeliver = tdNetToDeliver + tbNetToDeliver;
+  const motorNetToDeliver = Math.max(0, motorPlan - motorStockLg + motorNg);
+  const totalNetToDeliver = tdNetToDeliver + tbNetToDeliver + motorNetToDeliver;
 
   let tdDelivered = 0;
   let tbDelivered = 0;
+  let motorDelivered = 0;
   const tripStatusCounts = { completed: 0, in_progress: 0, waiting: 0 };
   const tripsByTruck = new Map<number, DeliveryTrip[]>();
 
   for (const trip of trips) {
     tdDelivered += trip.tdQty;
     tbDelivered += trip.tbQty;
+    motorDelivered += trip.motorQty;
     tripStatusCounts[trip.status] += 1;
-    const list = tripsByTruck.get(trip.truckId) ?? [];
-    list.push(trip);
-    tripsByTruck.set(trip.truckId, list);
+    if (trip.truckId !== null) {
+      const list = tripsByTruck.get(trip.truckId) ?? [];
+      list.push(trip);
+      tripsByTruck.set(trip.truckId, list);
+    }
   }
 
-  const totalDelivered = tdDelivered + tbDelivered;
+  const totalDelivered = tdDelivered + tbDelivered + motorDelivered;
+  const motorCartsDelivered = pcsToCarts(motorDelivered);
 
-  // Signed Gap: Stock LG + Delivered - NG - Total Plan
-  // Negative means remaining shortage; 0 or positive means plan completed / surplus
   const tdGap = tdStockLg + tdDelivered - tdNg - tdPlan;
   const tbGap = tbStockLg + tbDelivered - tbNg - tbPlan;
+  const motorGap = motorStockLg + motorDelivered - motorNg - motorPlan;
   const totalGap = totalStockLg + totalDelivered - totalNg - totalPlan;
 
   const tdStatus = computePartStatus(tdPlan, tdStockLg, tdNg, tdDelivered);
   const tbStatus = computePartStatus(tbPlan, tbStockLg, tbNg, tbDelivered);
+  const motorStatus = computePartStatus(
+    motorPlan,
+    motorStockLg,
+    motorNg,
+    motorDelivered,
+  );
 
   let overallStatus: DeliveryStatus;
-  if (totalPlan > 0 && tdGap >= 0 && tbGap >= 0) {
+  if (totalPlan > 0 && tdGap >= 0 && tbGap >= 0 && motorGap >= 0) {
     overallStatus = "completed";
   } else if (totalDelivered <= 0) {
     overallStatus = tripStatusCounts.in_progress > 0 ? "in_progress" : "waiting";
@@ -466,12 +453,14 @@ export function computeDailySummary(
     const truckTrips = tripsByTruck.get(truck.id) ?? [];
     let tTd = 0;
     let tTb = 0;
+    let tMotor = 0;
     let completedTrips = 0;
     let inProgressTrips = 0;
     let waitingTrips = 0;
     for (const t of truckTrips) {
       tTd += t.tdQty;
       tTb += t.tbQty;
+      tMotor += t.motorQty;
       if (t.status === "completed") completedTrips += 1;
       else if (t.status === "in_progress") inProgressTrips += 1;
       else waitingTrips += 1;
@@ -483,7 +472,8 @@ export function computeDailySummary(
       tripCount: truckTrips.length,
       tdDelivered: tTd,
       tbDelivered: tTb,
-      totalDelivered: tTd + tTb,
+      motorDelivered: tMotor,
+      totalDelivered: tTd + tTb + tMotor,
       status,
       completedTrips,
       inProgressTrips,
@@ -494,31 +484,51 @@ export function computeDailySummary(
   return {
     tdPlan,
     tbPlan,
+    motorPlan,
     totalPlan,
     tdStockLg,
     tbStockLg,
+    motorStockLg,
     totalStockLg,
     tdNg,
     tbNg,
+    motorNg,
     totalNg,
     tdNetToDeliver,
     tbNetToDeliver,
+    motorNetToDeliver,
     totalNetToDeliver,
     tdDelivered,
     tbDelivered,
+    motorDelivered,
     totalDelivered,
     tdGap,
     tbGap,
+    motorGap,
     totalGap,
     tdProgressPct: computeProgressPct(tdPlan, tdStockLg, tdNg, tdDelivered),
     tbProgressPct: computeProgressPct(tbPlan, tbStockLg, tbNg, tbDelivered),
-    totalProgressPct: computeProgressPct(totalPlan, totalStockLg, totalNg, totalDelivered),
+    motorProgressPct: computeProgressPct(
+      motorPlan,
+      motorStockLg,
+      motorNg,
+      motorDelivered,
+    ),
+    totalProgressPct: computeProgressPct(
+      totalPlan,
+      totalStockLg,
+      totalNg,
+      totalDelivered,
+    ),
     tdStatus,
     tbStatus,
+    motorStatus,
     overallStatus,
     totalTrips: trips.length,
     tripStatusCounts,
     truckStatusCounts,
     truckSummaries,
+    motorCartsDelivered,
+    motorOverCartHint: motorCartsDelivered > MOTOR_CARTS_PER_TRUCK_HINT,
   };
 }

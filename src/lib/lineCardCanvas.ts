@@ -149,11 +149,11 @@ export async function renderLineSummaryCanvas(
   ctx.font = `600 11px ${FONT_STACK}`;
   ctx.textAlign = "left";
   ctx.textBaseline = "top";
-  ctx.fillText("LG LINE DRYER — PART TUB DRUM DELIVERY REPORT", pad + 4, 30);
+  ctx.fillText("Delivery part for D1 Dryer Line", pad + 4, 30);
 
   ctx.fillStyle = "#ffffff";
   ctx.font = `700 22px ${FONT_STACK}`;
-  ctx.fillText("สรุปยอดส่งถังประจำวัน", pad + 4, 50);
+  ctx.fillText("สรุปยอดส่งงานประจำวัน", pad + 4, 50);
 
   ctx.fillStyle = "#e2e8f0";
   ctx.font = `600 14px ${FONT_STACK}`;
@@ -441,7 +441,7 @@ export async function renderLineSummaryCanvas(
     drawStatusPill(ctx, row.status, colStatusX + 2, rTop + 13, 74, 26, 11);
   });
 
-  // Section 3: Trips & Truck Status Breakdown (11 trucks)
+  // Section 3: Trips & Truck Status Breakdown
   const fleetY = tblTop + tblH + 22;
   ctx.fillStyle = "#0f172a";
   ctx.font = `700 14px ${FONT_STACK}`;
@@ -584,7 +584,7 @@ export async function renderLineSummaryCanvas(
   ctx.font = `500 11px ${FONT_STACK}`;
   ctx.textAlign = "left";
   ctx.textBaseline = "top";
-  ctx.fillText("LINE DRYER — PART TUB DRUM • ระบบติดตามยอดส่งถัง (LG)", pad, footerY);
+  ctx.fillText("Delivery part for D1 Dryer Line", pad, footerY);
 
   ctx.textAlign = "right";
   ctx.fillText(

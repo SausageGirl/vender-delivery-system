@@ -16,6 +16,11 @@ export interface DailyPlan {
   tbStockLg: number;
   tdNg: number;
   tbNg: number;
+  /** Motor New Motech Total Plan */
+  motorPlan: number;
+  /** Motor Begin stock (Stock LG equivalent) */
+  motorStockLg: number;
+  motorNg: number;
   updatedAt: string | null;
 }
 
@@ -23,15 +28,18 @@ export interface DeliveryTrip {
   id: number;
   deliveryDate: string;
   tripNumber: number;
-  truckId: number;
+  /** null = ไม่ระบุรถ (Motor-only / unspecified truck) */
+  truckId: number | null;
   driverName: string;
   licensePlate: string;
   tdQty: number;
   tbQty: number;
+  motorQty: number;
   totalQty: number;
   remainingCapacity: number;
   runningGapTd: number;
   runningGapTb: number;
+  runningGapMotor: number;
   departureTime: string;
   status: DeliveryStatus;
   note: string;
@@ -44,6 +52,7 @@ export interface TruckDailySummary {
   tripCount: number;
   tdDelivered: number;
   tbDelivered: number;
+  motorDelivered: number;
   totalDelivered: number;
   status: DeliveryStatus;
   completedTrips: number;
@@ -54,28 +63,36 @@ export interface TruckDailySummary {
 export interface DailySummary {
   tdPlan: number;
   tbPlan: number;
+  motorPlan: number;
   totalPlan: number;
   tdStockLg: number;
   tbStockLg: number;
+  motorStockLg: number;
   totalStockLg: number;
   tdNg: number;
   tbNg: number;
+  motorNg: number;
   totalNg: number;
   tdNetToDeliver: number;
   tbNetToDeliver: number;
+  motorNetToDeliver: number;
   totalNetToDeliver: number;
   tdDelivered: number;
   tbDelivered: number;
+  motorDelivered: number;
   totalDelivered: number;
-  /** Signed Excel-style Gap: Stock LG + Delivered - NG - Total Plan (negative = still needed, >= 0 = completed/surplus) */
+  /** Signed Excel-style Gap: Stock LG + Delivered - NG - Total Plan */
   tdGap: number;
   tbGap: number;
+  motorGap: number;
   totalGap: number;
   tdProgressPct: number;
   tbProgressPct: number;
+  motorProgressPct: number;
   totalProgressPct: number;
   tdStatus: DeliveryStatus;
   tbStatus: DeliveryStatus;
+  motorStatus: DeliveryStatus;
   overallStatus: DeliveryStatus;
   totalTrips: number;
   tripStatusCounts: {
@@ -90,6 +107,8 @@ export interface DailySummary {
     total: number;
   };
   truckSummaries: TruckDailySummary[];
+  motorCartsDelivered: number;
+  motorOverCartHint: boolean;
 }
 
 export interface DailyDataResponse {
@@ -98,49 +117,6 @@ export interface DailyDataResponse {
   trucks: Truck[];
   trips: DeliveryTrip[];
   summary: DailySummary;
-  historyDates: string[];
-  serverTime: string;
-}
-
-export interface MotorDailyPlan {
-  deliveryDate: string;
-  beginStock: number;
-  updatedAt: string | null;
-}
-
-export interface MotorInboundEntry {
-  id: number;
-  deliveryDate: string;
-  /** รอบที่ 1 / 2 / 3… (truckload/trip round, not a plate/driver) */
-  roundNumber: number;
-  qtyPcs: number;
-  qtyCarts: number;
-  arrivalTime: string;
-  note: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface MotorDailySummary {
-  beginStock: number;
-  beginStockCarts: number;
-  totalIn: number;
-  totalInCarts: number;
-  /** สรุปยอดส่งงานวันนี้ = รวมยอดส่งงานเข้า */
-  deliverySummary: number;
-  deliverySummaryCarts: number;
-  /** Ending / on-hand = Begin + Total In (inbound-only tracking) */
-  endStock: number;
-  endStockCarts: number;
-  entryCount: number;
-  overCartCapacityHint: boolean;
-}
-
-export interface MotorDailyDataResponse {
-  date: string;
-  plan: MotorDailyPlan;
-  entries: MotorInboundEntry[];
-  summary: MotorDailySummary;
   historyDates: string[];
   serverTime: string;
 }

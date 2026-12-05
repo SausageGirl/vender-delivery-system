@@ -2,9 +2,9 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "ระบบติดตามยอดส่งถัง | Delivery Tub / Drum Tracking System",
+  title: "Delivery part for D1 Dryer Line",
   description:
-    "ระบบวางแผนและติดตามยอดจัดส่งถังรายวัน (TD AJQ75298110 / TB AJQ75298114) พร้อมคำนวณ Gap อัตโนมัติ ส่งออก CSV พิมพ์รายงาน และสร้างภาพสรุปส่ง LINE",
+    "Delivery part for D1 Dryer Line — daily plan & delivery tracking for TD, TB, and Motor New Motech with Gap, CSV, print, and LINE summary",
 };
 
 export const viewport: Viewport = {

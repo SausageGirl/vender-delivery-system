@@ -20,6 +20,7 @@ export async function POST(request: Request) {
       truckId: body.truckId,
       tdQty: body.tdQty,
       tbQty: body.tbQty,
+      motorQty: body.motorQty,
       departureTime: body.departureTime,
       status: body.status,
       note: body.note,
