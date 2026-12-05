@@ -481,17 +481,6 @@ export function TripFormCard({
           </div>
         </div>
 
-        {/* Primary save — placed above status/time so it is never “below the fold” */}
-        <button
-          type="submit"
-          data-testid="trip-submit-primary"
-          disabled={submitting || invalidNumbers}
-          className={submitClass}
-        >
-          <PlusCircle className="h-4 w-4" />
-          <span>{submitLabel}</span>
-        </button>
-
         <div>
           <span className="block text-xs font-bold text-slate-700 mb-1.5">
             สถานะเที่ยวรถ
@@ -574,10 +563,9 @@ export function TripFormCard({
           </div>
         )}
 
-        {/* Footer save — second chance after status / time / note */}
         <button
           type="submit"
-          data-testid="trip-submit-footer"
+          data-testid="trip-submit"
           disabled={submitting || invalidNumbers}
           className={submitClass}
         >
