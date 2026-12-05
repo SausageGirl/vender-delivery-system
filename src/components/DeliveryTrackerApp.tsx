@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   AlertTriangle,
+  BarChart3,
   Calendar,
   CheckCircle2,
   ChevronLeft,
@@ -43,6 +44,7 @@ import { EditTripModal } from "./EditTripModal";
 import { LineSummaryModal } from "./LineSummaryModal";
 import { PrintReport } from "./PrintReport";
 import { StatusBadge } from "./StatusBadge";
+import { SummaryGraphsPanel } from "./SummaryGraphsPanel";
 import { TripFormCard } from "./TripFormCard";
 
 interface DeliveryTrackerAppProps {
@@ -50,10 +52,13 @@ interface DeliveryTrackerAppProps {
 }
 
 type TruckFilter = "all" | DeliveryStatus;
+type AppTab = DeliveryLane | "summary";
 
 export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
   const [data, setData] = useState<DailyDataResponse>(initialData);
-  const [activeLane, setActiveLane] = useState<DeliveryLane>("tub");
+  const [activeTab, setActiveTab] = useState<AppTab>("tub");
+  const isSummaryTab = activeTab === "summary";
+  const activeLane: DeliveryLane = activeTab === "motor" ? "motor" : "tub";
   const [selectedDate, setSelectedDate] = useState<string>(initialData.date);
   const [tdPlanInput, setTdPlanInput] = useState<string>(
     String(initialData.plan.tdPlan),
@@ -382,16 +387,21 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
   };
 
   const handleExportCsv = () => {
+    if (isSummaryTab) {
+      showToast("error", "เลือกแท็บ Tub/Drum หรือ Motor เพื่อส่งออก CSV");
+      return;
+    }
     window.location.href = `/api/export/csv?date=${encodeURIComponent(selectedDate)}&lane=${encodeURIComponent(activeLane)}`;
   };
 
-  const handleLaneChange = (lane: DeliveryLane) => {
-    if (lane === activeLane) return;
-    setActiveLane(lane);
+  const handleTabChange = (tab: AppTab) => {
+    if (tab === activeTab) return;
+    setActiveTab(tab);
     setTruckFilter("all");
     setConfirmDeleteId(null);
-    const laneTrucks = data.trucks.filter((t) => t.lane === lane);
-    if (lane === "motor") {
+    if (tab === "summary") return;
+    const laneTrucks = data.trucks.filter((t) => t.lane === tab);
+    if (tab === "motor") {
       setSelectedTruckId(laneTrucks[0]?.id ?? null);
     } else {
       setSelectedTruckId(laneTrucks[0]?.id ?? 1);
@@ -407,6 +417,10 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
   }, []);
 
   const handlePrint = () => {
+    if (isSummaryTab) {
+      showToast("error", "เลือกแท็บ Tub/Drum หรือ Motor เพื่อพิมพ์รายงาน");
+      return;
+    }
     if (typeof window === "undefined" || typeof document === "undefined") {
       return;
     }
@@ -557,13 +571,15 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                       </h1>
                       <StatusBadge status={summary.overallStatus} size="sm" />
                       <span className="rounded-md bg-slate-800 border border-slate-600 px-2 py-0.5 text-[10px] font-bold text-slate-200">
-                        {laneLabel(activeLane)}
+                        {isSummaryTab ? "สรุป / Summary" : laneLabel(activeLane)}
                       </span>
                     </div>
                     <p className="text-[11px] sm:text-xs text-slate-400 truncate">
-                      {isMotorLane
-                        ? "Motor New Motech (EAU39302545)"
-                        : "TD / TB Tub & Drum"}
+                      {isSummaryTab
+                        ? "กราฟสถานะส่งงาน · Tub/Drum และ Motor แยกเลน"
+                        : isMotorLane
+                          ? "Motor New Motech (EAU39302545)"
+                          : "TD / TB Tub & Drum"}
                     </p>
                   </div>
                 </div>
@@ -594,7 +610,16 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
 
                 <button
                   type="button"
-                  onClick={() => setLineModalOpen(true)}
+                  onClick={() => {
+                    if (isSummaryTab) {
+                      showToast(
+                        "error",
+                        "เลือกแท็บ Tub/Drum หรือ Motor เพื่อสร้างรูป LINE",
+                      );
+                      return;
+                    }
+                    setLineModalOpen(true);
+                  }}
                   className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-500 shadow-xs cursor-pointer"
                 >
                   <ImageIcon className="h-3.5 w-3.5" />
@@ -724,7 +749,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
             </div>
           </section>
 
-          {/* Lane tabs */}
+          {/* Lane + Summary tabs */}
           <section
             aria-label="เลือกแท็บส่งงาน"
             className="rounded-2xl border border-slate-200 bg-white p-2 shadow-xs"
@@ -732,9 +757,9 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => handleLaneChange("tub")}
+                onClick={() => handleTabChange("tub")}
                 className={`rounded-xl px-4 py-2 text-sm font-bold transition-colors cursor-pointer ${
-                  activeLane === "tub"
+                  activeTab === "tub"
                     ? "bg-blue-600 text-white shadow-xs"
                     : "bg-slate-50 text-slate-700 hover:bg-slate-100 border border-slate-200"
                 }`}
@@ -743,21 +768,43 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
               </button>
               <button
                 type="button"
-                onClick={() => handleLaneChange("motor")}
+                onClick={() => handleTabChange("motor")}
                 className={`rounded-xl px-4 py-2 text-sm font-bold transition-colors cursor-pointer ${
-                  activeLane === "motor"
+                  activeTab === "motor"
                     ? "bg-teal-600 text-white shadow-xs"
                     : "bg-slate-50 text-slate-700 hover:bg-slate-100 border border-slate-200"
                 }`}
               >
                 Motor
               </button>
+              <button
+                type="button"
+                onClick={() => handleTabChange("summary")}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-bold transition-colors cursor-pointer ${
+                  activeTab === "summary"
+                    ? "bg-slate-900 text-white shadow-xs"
+                    : "bg-slate-50 text-slate-700 hover:bg-slate-100 border border-slate-200"
+                }`}
+              >
+                <BarChart3 className="h-3.5 w-3.5" />
+                สรุป / Summary
+              </button>
               <p className="text-[11px] font-semibold text-slate-500 ml-1">
-                KPI / Plan / เที่ยว / ฟลีท แยกตามแท็บ · CSV / พิมพ์ / LINE จากแท็บที่เปิด
+                {isSummaryTab
+                  ? "กราฟสถานะทั้งสองเลน · CSV / พิมพ์ / LINE ใช้แท็บ Tub หรือ Motor"
+                  : "KPI / Plan / เที่ยว / ฟลีท แยกตามแท็บ · CSV / พิมพ์ / LINE จากแท็บที่เปิด"}
               </p>
             </div>
           </section>
 
+          {isSummaryTab ? (
+            <div
+              className={`transition-opacity ${loadingDate ? "opacity-60" : "opacity-100"}`}
+            >
+              <SummaryGraphsPanel data={data} />
+            </div>
+          ) : (
+            <>
           {/* Daily Summary Dashboard KPIs — active lane only */}
           <section
             aria-label={`สรุปยอดประจำวัน ${laneLabel(activeLane)}`}
@@ -2104,6 +2151,8 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
               </div>
             </div>
           </section>
+            </>
+          )}
 
           {/* Quick Bottom Export Strip */}
           <footer className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-500">
@@ -2122,7 +2171,16 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
               <span className="text-slate-300">|</span>
               <button
                 type="button"
-                onClick={() => setLineModalOpen(true)}
+                onClick={() => {
+                  if (isSummaryTab) {
+                    showToast(
+                      "error",
+                      "เลือกแท็บ Tub/Drum หรือ Motor เพื่อสร้างรูป LINE",
+                    );
+                    return;
+                  }
+                  setLineModalOpen(true);
+                }}
                 className="inline-flex items-center gap-1 font-semibold text-emerald-700 hover:text-emerald-800 cursor-pointer"
               >
                 <ImageIcon className="h-3.5 w-3.5" />
