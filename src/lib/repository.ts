@@ -434,7 +434,7 @@ export async function createTrip(input: {
     const currentCount = Number(statsRows[0]?.cnt ?? 0);
     if (currentCount >= MAX_TRIPS_PER_DAY) {
       throw new DomainError(
-        `ไม่สามารถบันทึกเกิน ${MAX_TRIPS_PER_DAY} เที่ยวต่อวันต่อเลนได้`,
+        `ไม่สามารถบันทึกเกิน ${MAX_TRIPS_PER_DAY} เที่ยวต่อวันต่อพาสได้`,
         400,
       );
     }

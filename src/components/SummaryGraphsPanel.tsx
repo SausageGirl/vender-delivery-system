@@ -234,11 +234,11 @@ function LaneSection({
             <span
               className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${badgeClass}`}
             >
-              แยกเลน · ไม่รวมกับเลนอื่น
+              แยกพาส · ไม่รวมกับพาสอื่น
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
-            Plan vs ส่งแล้ว vs ต้องส่งเพิ่ม · Gap แสดงสถานะคงเหลือของเลนนี้เท่านั้น
+            Plan vs ส่งแล้ว vs ต้องส่งเพิ่ม · Gap แสดงสถานะคงเหลือของพาสนี้เท่านั้น
           </p>
         </div>
         <StatusBadge status={overallStatus} />
@@ -393,13 +393,13 @@ export function SummaryGraphsPanel({ data }: SummaryGraphsPanelProps) {
   ];
 
   return (
-    <div className="space-y-5" aria-label="สรุปสถานะส่งงานกราฟทั้งสองเลน">
+    <div className="space-y-5" aria-label="สรุปสถานะส่งงานกราฟทั้งสองพาส">
       <section className="rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-900 to-slate-800 text-white p-4 sm:p-5 shadow-xs">
         <h2 className="text-sm font-bold tracking-tight">
           สรุป / Summary — สถานะส่งงานวันนี้
         </h2>
         <p className="mt-1 text-xs text-slate-300 max-w-3xl">
-          กราฟแยกเลนชัดเจน: Tub/Drum และ Motor ไม่รวมยอดข้ามเลน
+          กราฟแยกพาสชัดเจน: Tub/Drum และ Motor ไม่รวมยอดข้ามพาส
           ดู Plan · ส่งแล้ว · ต้องส่งเพิ่ม · Gap ของวันที่{" "}
           <span className="font-semibold text-white tabular-nums">{data.date}</span>
         </p>

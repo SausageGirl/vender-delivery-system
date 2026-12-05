@@ -576,7 +576,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                     </div>
                     <p className="text-[11px] sm:text-xs text-slate-400 truncate">
                       {isSummaryTab
-                        ? "กราฟสถานะส่งงาน · Tub/Drum และ Motor แยกเลน"
+                        ? "กราฟสถานะส่งงาน · Tub/Drum และ Motor แยกพาส"
                         : isMotorLane
                           ? "Motor New Motech (EAU39302545)"
                           : "TD / TB Tub & Drum"}
