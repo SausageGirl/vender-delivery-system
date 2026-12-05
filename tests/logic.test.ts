@@ -760,6 +760,175 @@ test("trip.lane isolates Tub/Drum vs Motor summaries even when qty could confuse
   assert.ok(motorCsv.includes("\n1,")); // Motor เที่ยวที่ 1
 });
 
+test("Gap คงเหลือ and summary KPIs are fully path-scoped (tub_drum vs motor)", () => {
+  // Deliberately different lane math so Gap must change when switching tabs.
+  // Tub: Stock 100 + delivered 40 − NG 10 − Plan 200 = −70
+  // Motor: Stock 50 + delivered 80 − NG 0 − Plan 100 = +30
+  const now = new Date().toISOString();
+  const data = {
+    date: "2026-12-08",
+    plan: {
+      deliveryDate: "2026-12-08",
+      tdPlan: 200,
+      tbPlan: 0,
+      tdStockLg: 100,
+      tbStockLg: 0,
+      tdNg: 10,
+      tbNg: 0,
+      motorPlan: 100,
+      motorStockLg: 50,
+      motorNg: 0,
+      updatedAt: now,
+    },
+    trucks: [
+      {
+        id: 1,
+        driverName: "Tub driver",
+        licensePlate: "72-5853",
+        capacity: 72,
+        displayOrder: 1,
+        lane: "tub" as const,
+      },
+      {
+        id: 12,
+        driverName: "ไม่ระบุ",
+        licensePlate: "68-6593",
+        capacity: 72,
+        displayOrder: 12,
+        lane: "motor" as const,
+      },
+    ],
+    trips: [
+      {
+        id: 1,
+        deliveryDate: "2026-12-08",
+        tripNumber: 1,
+        truckId: 1,
+        driverName: "Tub driver",
+        licensePlate: "72-5853",
+        lane: "tub_drum" as const,
+        tdQty: 40,
+        tbQty: 0,
+        // Poison qty: must not affect Tub Gap after scoping
+        motorQty: 999,
+        totalQty: 40,
+        remainingCapacity: 32,
+        runningGapTd: 0,
+        runningGapTb: 0,
+        runningGapMotor: 0,
+        departureTime: "08:00",
+        status: "completed" as const,
+        note: "",
+        createdAt: now,
+        updatedAt: now,
+      },
+      {
+        id: 2,
+        deliveryDate: "2026-12-08",
+        tripNumber: 1,
+        truckId: null,
+        driverName: "ไม่ระบุรถ",
+        licensePlate: "ไม่ระบุรถ",
+        lane: "motor" as const,
+        // Poison qty: must not affect Motor Gap after scoping
+        tdQty: 50,
+        tbQty: 25,
+        motorQty: 80,
+        totalQty: 80,
+        remainingCapacity: 0,
+        runningGapTd: 0,
+        runningGapTb: 0,
+        runningGapMotor: 0,
+        departureTime: "09:00",
+        status: "completed" as const,
+        note: "",
+        createdAt: now,
+        updatedAt: now,
+      },
+    ],
+    summary: {
+      tdPlan: 200,
+      tbPlan: 0,
+      motorPlan: 100,
+      totalPlan: 300,
+      tdStockLg: 100,
+      tbStockLg: 0,
+      motorStockLg: 50,
+      totalStockLg: 150,
+      tdNg: 10,
+      tbNg: 0,
+      motorNg: 0,
+      totalNg: 10,
+      tdNetToDeliver: 90,
+      tbNetToDeliver: 0,
+      motorNetToDeliver: 50,
+      totalNetToDeliver: 140,
+      tdDelivered: 90,
+      tbDelivered: 25,
+      motorDelivered: 1079,
+      totalDelivered: 1194,
+      tdGap: 0,
+      tbGap: 0,
+      motorGap: 0,
+      totalGap: 0,
+      tdProgressPct: 0,
+      tbProgressPct: 0,
+      motorProgressPct: 0,
+      totalProgressPct: 0,
+      tdStatus: "waiting" as const,
+      tbStatus: "waiting" as const,
+      motorStatus: "waiting" as const,
+      overallStatus: "waiting" as const,
+      totalTrips: 2,
+      tripStatusCounts: { completed: 2, in_progress: 0, waiting: 0 },
+      truckStatusCounts: { completed: 0, in_progress: 0, waiting: 2, total: 2 },
+      truckSummaries: [],
+      motorCartsDelivered: 0,
+      motorOverCartHint: false,
+    },
+    historyDates: ["2026-12-08"],
+    serverTime: now,
+  };
+
+  const tub = scopeDailyData(data, "tub");
+  assert.equal(tub.summary.totalPlan, 200);
+  assert.equal(tub.summary.totalStockLg, 100);
+  assert.equal(tub.summary.totalNg, 10);
+  assert.equal(tub.summary.totalNetToDeliver, 90); // max(0, 200-100-10)
+  assert.equal(tub.summary.totalDelivered, 40); // motorQty 999 stripped
+  assert.equal(tub.summary.motorDelivered, 0);
+  assert.equal(tub.summary.totalGap, -70); // 100+40-10-200
+  assert.equal(tub.summary.tdGap, -70);
+  assert.equal(tub.summary.motorGap, 0);
+  assert.equal(tub.trips.length, 1);
+  assert.equal(tub.trips[0].motorQty, 0);
+  assert.equal(tub.trips[0].runningGapTd, -70);
+
+  const motor = scopeDailyData(data, "motor");
+  assert.equal(motor.summary.totalPlan, 100);
+  assert.equal(motor.summary.totalStockLg, 50);
+  assert.equal(motor.summary.totalNg, 0);
+  assert.equal(motor.summary.totalNetToDeliver, 50); // max(0, 100-50-0)
+  assert.equal(motor.summary.totalDelivered, 80); // td/tb poison stripped
+  assert.equal(motor.summary.tdDelivered, 0);
+  assert.equal(motor.summary.tbDelivered, 0);
+  assert.equal(motor.summary.motorDelivered, 80);
+  assert.equal(motor.summary.totalGap, 30); // 50+80-0-100
+  assert.equal(motor.summary.motorGap, 30);
+  assert.equal(motor.summary.tdGap, 0);
+  assert.equal(motor.trips.length, 1);
+  assert.equal(motor.trips[0].tdQty, 0);
+  assert.equal(motor.trips[0].tbQty, 0);
+  assert.equal(motor.trips[0].runningGapMotor, 30);
+
+  // Switching tabs must change Gap when lanes differ
+  assert.notEqual(tub.summary.totalGap, motor.summary.totalGap);
+  assert.notEqual(tub.summary.totalPlan, motor.summary.totalPlan);
+  assert.notEqual(tub.summary.totalStockLg, motor.summary.totalStockLg);
+  assert.notEqual(tub.summary.totalNetToDeliver, motor.summary.totalNetToDeliver);
+  assert.notEqual(tub.summary.totalDelivered, motor.summary.totalDelivered);
+});
+
 test("export filenames format Asia/Bangkok HHmm (UTC+7) including midnight rollover", () => {
   // 13:42:59 UTC => 20:42 in Asia/Bangkok (UTC+7), no seconds
   const eveningUtc = new Date("2026-11-29T13:42:59Z");

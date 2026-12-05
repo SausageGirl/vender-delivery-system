@@ -92,22 +92,51 @@ export function planForLane(plan: DailyPlan, lane: DeliveryLane): DailyPlan {
 }
 
 /**
+ * Drop opposite-path quantities so KPI totals cannot bleed across tabs
+ * even if a trip row somehow carries mixed qty.
+ */
+export function tripsForLane(
+  trips: DeliveryTrip[],
+  lane: DeliveryLane,
+): DeliveryTrip[] {
+  return trips
+    .filter((t) => tripBelongsToLane(t, lane))
+    .map((t) => {
+      if (lane === "motor") {
+        return {
+          ...t,
+          tdQty: 0,
+          tbQty: 0,
+          totalQty: t.motorQty,
+          remainingCapacity: 0,
+          runningGapTd: 0,
+          runningGapTb: 0,
+          runningGapMotor: 0,
+        };
+      }
+      return {
+        ...t,
+        motorQty: 0,
+        totalQty: t.tdQty + t.tbQty,
+        remainingCapacity: Math.max(0, t.remainingCapacity),
+        runningGapTd: 0,
+        runningGapTb: 0,
+        runningGapMotor: 0,
+      };
+    });
+}
+
+/**
  * Scope daily data to one tab: filtered fleet + trips, recomputed summary.
  * Trips are filtered by durable trip.lane (not by qty inference).
+ * Plan + delivered qty for the inactive path are zeroed before Gap / Needed / totals.
  */
 export function scopeDailyData(
   data: DailyDataResponse,
   lane: DeliveryLane,
 ): DailyDataResponse {
   const trucks = filterTrucksByLane(data.trucks, lane);
-  const rawTrips = data.trips
-    .filter((t) => tripBelongsToLane(t, lane))
-    .map((t) => ({
-      ...t,
-      runningGapTd: 0,
-      runningGapTb: 0,
-      runningGapMotor: 0,
-    }));
+  const rawTrips = tripsForLane(data.trips, lane);
   const scopedPlan = planForLane(data.plan, lane);
   const trips = attachRunningGaps(scopedPlan, rawTrips);
   const summary = computeDailySummary(scopedPlan, trucks, trips);
