@@ -171,9 +171,6 @@ export function EditTripModal({
                 onChange={(e) => setMotorInput(e.target.value)}
                 className="w-full rounded-lg border border-teal-300 bg-teal-50/40 px-3 py-2 text-base font-bold tabular-nums text-teal-900 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
               />
-              <p className="mt-0.5 text-[10px] text-teal-700">
-                จำนวนชิ้นเท่านั้น · ไม่นับรถคาท
-              </p>
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-3">

@@ -400,9 +400,6 @@ export function TripFormCard({
                 }}
                 className="mt-1 w-full bg-transparent text-2xl font-extrabold tabular-nums text-teal-900 focus:outline-none"
               />
-              <p className="mt-0.5 text-[10px] font-semibold text-teal-700">
-                จำนวนชิ้น · แนะนำ 320 / 360 หรือพิมพ์เอง · ไม่นับรถคาท
-              </p>
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -547,8 +544,7 @@ export function TripFormCard({
               maxLength={300}
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="เช่น มี Small part, รอบเช้า..."
-              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
             />
           </div>
         </div>
