@@ -1,9 +1,16 @@
-import { BANGKOK_TIMEZONE, MAX_NOTE_LENGTH, MAX_PLAN_QTY } from "./constants";
+import {
+  BANGKOK_TIMEZONE,
+  MAX_NOTE_LENGTH,
+  MAX_PLAN_QTY,
+  MOTOR_CARTS_PER_TRUCK_HINT,
+  MOTOR_PCS_PER_CART,
+} from "./constants";
 import type {
   DailyPlan,
   DailySummary,
   DeliveryStatus,
   DeliveryTrip,
+  MotorDailySummary,
   Truck,
   TruckDailySummary,
 } from "./types";
@@ -310,6 +317,85 @@ export function attachRunningGaps(
 export function formatSignedGap(gap: number): string {
   if (gap > 0) return `+${gap.toLocaleString("en-US")}`;
   return gap.toLocaleString("en-US");
+}
+
+/** Convert Motor pieces to รถคาท (1 cart = 40 pcs). */
+export function pcsToCarts(pcs: number): number {
+  if (!Number.isFinite(pcs)) return 0;
+  return Math.round((pcs / MOTOR_PCS_PER_CART) * 1000) / 1000;
+}
+
+/** Convert รถคาท to pieces. */
+export function cartsToPcs(carts: number): number {
+  if (!Number.isFinite(carts)) return 0;
+  return Math.round(carts * MOTOR_PCS_PER_CART);
+}
+
+export function formatCarts(carts: number): string {
+  if (Number.isInteger(carts)) return carts.toLocaleString("en-US");
+  return carts.toLocaleString("en-US", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 3,
+  });
+}
+
+export function validateMotorBeginStock(
+  beginStock: unknown,
+): { ok: true; beginStock: number } | { ok: false; error: string } {
+  if (
+    typeof beginStock !== "number" ||
+    !Number.isInteger(beginStock) ||
+    beginStock < 0 ||
+    beginStock > MAX_PLAN_QTY
+  ) {
+    return {
+      ok: false,
+      error: `Begin stock ต้องเป็นจำนวนเต็มระหว่าง 0 ถึง ${MAX_PLAN_QTY.toLocaleString()} ชิ้น`,
+    };
+  }
+  return { ok: true, beginStock };
+}
+
+export function validateMotorInboundQty(
+  qtyPcs: unknown,
+): { ok: true; qtyPcs: number } | { ok: false; error: string } {
+  if (
+    typeof qtyPcs !== "number" ||
+    !Number.isInteger(qtyPcs) ||
+    qtyPcs < 0 ||
+    qtyPcs > MAX_PLAN_QTY
+  ) {
+    return {
+      ok: false,
+      error: `ยอดส่งงานเข้าต้องเป็นจำนวนเต็มระหว่าง 0 ถึง ${MAX_PLAN_QTY.toLocaleString()} ชิ้น`,
+    };
+  }
+  return { ok: true, qtyPcs };
+}
+
+/**
+ * Motor New Motech (inbound-only) daily summary.
+ * สรุปยอดส่งงานวันนี้ = รวมยอดส่งงานเข้า
+ * Ending / on-hand = Begin stock + ยอดส่งงานเข้า
+ */
+export function computeMotorDailySummary(
+  beginStock: number,
+  inboundQtyList: number[],
+): MotorDailySummary {
+  const totalIn = inboundQtyList.reduce((sum, qty) => sum + qty, 0);
+  const totalInCarts = pcsToCarts(totalIn);
+  return {
+    beginStock,
+    beginStockCarts: pcsToCarts(beginStock),
+    totalIn,
+    totalInCarts,
+    deliverySummary: totalIn,
+    deliverySummaryCarts: totalInCarts,
+    endStock: beginStock + totalIn,
+    endStockCarts: pcsToCarts(beginStock + totalIn),
+    entryCount: inboundQtyList.length,
+    overCartCapacityHint: totalInCarts > MOTOR_CARTS_PER_TRUCK_HINT,
+  };
 }
 
 export function computeDailySummary(

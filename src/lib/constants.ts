@@ -2,6 +2,12 @@ export const TRUCK_CAPACITY = 72;
 export const MAX_PLAN_QTY = 100000;
 export const MAX_TRIPS_PER_DAY = 500;
 export const MAX_NOTE_LENGTH = 300;
+export const MAX_MOTOR_ENTRIES_PER_DAY = 500;
+
+/** Pieces per รถคาท for Motor New Motech */
+export const MOTOR_PCS_PER_CART = 40;
+/** Soft capacity hint: ~8–9 รถคาท per delivery truck (UI warning only) */
+export const MOTOR_CARTS_PER_TRUCK_HINT = 9;
 
 export const PARTS = {
   TD: {
@@ -13,6 +19,12 @@ export const PARTS = {
     code: "AJQ75298114",
     label: "TB",
     fullLabel: "TB (AJQ75298114)",
+  },
+  MOTOR: {
+    code: "EAU39302545",
+    label: "Motor New Motech",
+    fullLabel: "Motor New Motech (EAU39302545)",
+    shortLabel: "Motor",
   },
 } as const;
 

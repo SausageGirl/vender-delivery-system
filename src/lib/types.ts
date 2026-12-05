@@ -101,3 +101,46 @@ export interface DailyDataResponse {
   historyDates: string[];
   serverTime: string;
 }
+
+export interface MotorDailyPlan {
+  deliveryDate: string;
+  beginStock: number;
+  updatedAt: string | null;
+}
+
+export interface MotorInboundEntry {
+  id: number;
+  deliveryDate: string;
+  /** รอบที่ 1 / 2 / 3… (truckload/trip round, not a plate/driver) */
+  roundNumber: number;
+  qtyPcs: number;
+  qtyCarts: number;
+  arrivalTime: string;
+  note: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MotorDailySummary {
+  beginStock: number;
+  beginStockCarts: number;
+  totalIn: number;
+  totalInCarts: number;
+  /** สรุปยอดส่งงานวันนี้ = รวมยอดส่งงานเข้า */
+  deliverySummary: number;
+  deliverySummaryCarts: number;
+  /** Ending / on-hand = Begin + Total In (inbound-only tracking) */
+  endStock: number;
+  endStockCarts: number;
+  entryCount: number;
+  overCartCapacityHint: boolean;
+}
+
+export interface MotorDailyDataResponse {
+  date: string;
+  plan: MotorDailyPlan;
+  entries: MotorInboundEntry[];
+  summary: MotorDailySummary;
+  historyDates: string[];
+  serverTime: string;
+}

@@ -38,6 +38,7 @@ import type {
 } from "@/lib/types";
 import { EditTripModal } from "./EditTripModal";
 import { LineSummaryModal } from "./LineSummaryModal";
+import { MotorSection } from "./MotorSection";
 import { PrintReport } from "./PrintReport";
 import { StatusBadge } from "./StatusBadge";
 import { TripFormCard } from "./TripFormCard";
@@ -506,6 +507,13 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                   <Printer className="h-3.5 w-3.5 text-sky-400" />
                   <span>พิมพ์รายงาน</span>
                 </button>
+
+                <a
+                  href="#motor-new-motech"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-teal-600/60 bg-teal-700/40 px-3 py-1.5 text-xs font-semibold text-teal-100 hover:bg-teal-600/50"
+                >
+                  <span>Motor New Motech</span>
+                </a>
               </div>
             </div>
           </div>
@@ -1560,10 +1568,19 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
             </div>
           </section>
 
+          {/* Motor New Motech — same page, separate daily inbound tracker */}
+          <div className="pt-2 border-t border-dashed border-slate-300">
+            <MotorSection
+              selectedDate={selectedDate}
+              onToast={showToast}
+              paused={savingPlan || submittingTrip || savingEdit}
+            />
+          </div>
+
           {/* Quick Bottom Export Strip */}
           <footer className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-500">
             <div>
-              ระบบติดตามยอดส่งถังเข้า LG • รองรับฐานข้อมูลกลางแบบ Multi-User พร้อมซิงก์อัตโนมัติ
+              ระบบติดตามยอดส่งถังเข้า LG + Motor New Motech • รองรับฐานข้อมูลกลางแบบ Multi-User พร้อมซิงก์อัตโนมัติ
             </div>
             <div className="flex items-center gap-2">
               <button
