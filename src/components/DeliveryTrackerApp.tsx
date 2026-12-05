@@ -222,7 +222,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
     ) {
       showToast(
         "error",
-        "กรุณากรอก Plan, Stock LG / Begin stock และ NG เป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป",
+        "กรุณากรอก Plan, Stock LG และ NG เป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป",
       );
       return;
     }
@@ -248,7 +248,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
       const payload = await res.json();
       if (!res.ok) throw new Error(payload.error || "บันทึกแผนไม่สำเร็จ");
       applyServerData(payload as DailyDataResponse, true);
-      showToast("success", "บันทึก Plan / Stock LG / Begin stock / NG เรียบร้อยแล้ว");
+      showToast("success", "บันทึก Plan / Stock LG / NG เรียบร้อยแล้ว");
     } catch (err) {
       showToast(
         "error",
@@ -483,7 +483,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
   );
   const { summary, trips, trucks } = scoped;
   const isMotorLane = activeLane === "motor";
-  const stockLabel = isMotorLane ? "Begin stock" : "Stock LG";
+  const stockLabel = "Stock LG";
 
   const unspecifiedMotorTrips = useMemo(
     () => (isMotorLane ? trips.filter((t) => t.truckId === null) : []),
@@ -761,26 +761,10 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
             className={`grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 transition-opacity ${loadingDate ? "opacity-60" : "opacity-100"}`}
           >
             <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-bold text-slate-500">Total Plan</p>
-                <span
-                  className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
-                    isMotorLane
-                      ? "bg-teal-50 text-teal-700"
-                      : "bg-slate-100 text-slate-600"
-                  }`}
-                >
-                  {isMotorLane ? "Motor" : "TD+TB"}
-                </span>
-              </div>
+              <p className="text-xs font-bold text-slate-500">Total Plan</p>
               <p className="mt-2 text-2xl sm:text-3xl font-extrabold tabular-nums text-slate-900">
                 {summary.totalPlan.toLocaleString()}
                 <span className="ml-1 text-xs font-semibold text-slate-500">ชิ้น</span>
-              </p>
-              <p className="mt-1.5 text-[11px] text-slate-500 tabular-nums">
-                {isMotorLane
-                  ? PARTS.MOTOR.code
-                  : `TD ${summary.tdPlan.toLocaleString()} • TB ${summary.tbPlan.toLocaleString()}`}
               </p>
             </div>
 
@@ -792,9 +776,6 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
               <p className="mt-2 text-2xl sm:text-3xl font-extrabold tabular-nums text-violet-700">
                 {summary.totalStockLg.toLocaleString()}
                 <span className="ml-1 text-xs font-semibold text-violet-500">ชิ้น</span>
-              </p>
-              <p className="mt-1.5 text-[11px] text-slate-600">
-                {isMotorLane ? "Begin stock Motor" : "ของเหลือวันก่อน"}
               </p>
             </div>
 
@@ -810,16 +791,11 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
             </div>
 
             <div className="rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50/70 to-white p-4 shadow-xs">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-bold text-amber-800">
-                  {isMotorLane
-                    ? "ต้องส่งเพิ่ม"
-                    : "ต้องส่งเพิ่มสุทธิ (Plan-Stock LG-NG)"}
-                </p>
-                <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
-                  {laneLabel(activeLane)}
-                </span>
-              </div>
+              <p className="text-xs font-bold text-amber-800">
+                {isMotorLane
+                  ? "ต้องส่งเพิ่ม"
+                  : "ต้องส่งเพิ่มสุทธิ (Plan-Stock LG+NG)"}
+              </p>
               <p className="mt-2 text-2xl sm:text-3xl font-extrabold tabular-nums text-amber-900">
                 {summary.totalNetToDeliver.toLocaleString()}
                 <span className="ml-1 text-xs font-semibold text-amber-700">ชิ้น</span>
@@ -848,22 +824,11 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                   ? "border-emerald-200 bg-gradient-to-br from-emerald-50/80 to-white"
                   : "border-rose-200 bg-gradient-to-br from-rose-50/70 to-white"
               }`}
-              aria-label={`Gap คงเหลือ ${laneLabel(activeLane)}`}
+              aria-label="Gap คงเหลือ"
             >
               <div className="flex items-center justify-between gap-1">
                 <p className="text-xs font-bold text-slate-600">Gap คงเหลือ</p>
-                <div className="flex items-center gap-1">
-                  <span
-                    className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
-                      isMotorLane
-                        ? "bg-teal-50 text-teal-700"
-                        : "bg-slate-100 text-slate-600"
-                    }`}
-                  >
-                    {laneLabel(activeLane)}
-                  </span>
-                  <StatusBadge status={summary.overallStatus} size="sm" />
-                </div>
+                <StatusBadge status={summary.overallStatus} size="sm" />
               </div>
               <p
                 className={`mt-2 text-2xl sm:text-3xl font-extrabold tabular-nums ${
@@ -897,8 +862,8 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                   สูตรคำนวณ:{" "}
                   <span className="font-semibold text-slate-700">
                     {isMotorLane
-                      ? `ต้องส่งเพิ่ม = Total Plan − ${stockLabel} − NG`
-                      : "ต้องส่งเพิ่มสุทธิ (Plan-Stock LG-NG)"}
+                      ? `ต้องส่งเพิ่ม = Total Plan − ${stockLabel} + NG`
+                      : "ต้องส่งเพิ่มสุทธิ (Plan-Stock LG+NG)"}
                   </span>{" "}
                   •{" "}
                   <span className="font-semibold text-slate-700">
@@ -929,7 +894,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                       <th className="pb-2.5 text-right">
                         {isMotorLane
                           ? "ต้องส่งเพิ่ม"
-                          : "ต้องส่งเพิ่มสุทธิ (Plan-Stock LG-NG)"}
+                          : "ต้องส่งเพิ่มสุทธิ (Plan-Stock LG+NG)"}
                       </th>
                       <th className="pb-2.5 text-right">ส่งแล้วจำนวน</th>
                       <th className="pb-2.5 text-right">Gap</th>
@@ -1207,7 +1172,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                       <td className="py-3 text-right">
                         <input
                           id="motor-stock-input"
-                          aria-label="Begin stock / Stock LG Motor"
+                          aria-label="Stock LG Motor"
                           type="number"
                           min={0}
                           max={100000}
@@ -1356,12 +1321,12 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
                 <p className="text-xs text-slate-600 tabular-nums">
                   {isMotorLane
-                    ? `ต้องส่งเพิ่ม (Plan − ${stockLabel} − NG): `
-                    : "ต้องส่งเพิ่มสุทธิ (Plan-Stock LG-NG): "}
+                    ? `ต้องส่งเพิ่ม (Plan − ${stockLabel} + NG): `
+                    : "ต้องส่งเพิ่มสุทธิ (Plan-Stock LG+NG): "}
                   <span className="font-bold text-slate-900">
                     {summary.totalNetToDeliver.toLocaleString()} ชิ้น
                   </span>{" "}
-                  • Gap คงเหลือ ({laneLabel(activeLane)}){" "}
+                  • Gap คงเหลือ{" "}
                   <span className="font-bold text-blue-700">
                     {formatSignedGap(summary.totalGap)} ชิ้น
                   </span>

@@ -60,7 +60,7 @@ export function buildDailyCsv(
     rowToCsv([
       {
         v: isMotor
-          ? "สรุปยอด Motor (Total Plan, Begin stock, NG และยอดส่งจริง)"
+          ? "สรุปยอด Motor (Total Plan, Stock LG, NG และยอดส่งจริง)"
           : "สรุปยอด Tub/Drum (Total Plan, Stock LG, NG และยอดส่งจริง)",
       },
     ]),
@@ -70,12 +70,12 @@ export function buildDailyCsv(
       { v: "Part No." },
       { v: "รุ่น" },
       { v: "Total Plan (ชิ้น)" },
-      { v: isMotor ? "Begin stock (ชิ้น)" : "Stock LG (ชิ้น)" },
+      { v: "Stock LG (ชิ้น)" },
       { v: "NG งานเสีย (ชิ้น)" },
       {
         v: isMotor
-          ? "ต้องส่งเพิ่ม (Plan - Stock - NG)"
-          : "ต้องส่งเพิ่มสุทธิ (Plan-Stock LG-NG)",
+          ? "ต้องส่งเพิ่ม (Plan - Stock LG + NG)"
+          : "ต้องส่งเพิ่มสุทธิ (Plan-Stock LG+NG)",
       },
       { v: "ส่งแล้วจำนวน (ชิ้น)" },
       { v: "Gap (Stock + ส่งแล้ว - NG - Plan)" },

@@ -123,7 +123,7 @@ test("trip status defaults and quick toggle cycle", () => {
   assert.equal(nextTripStatus("completed"), "waiting");
 });
 
-test("NG math: Plan 1000, Stock LG 800, NG 50 => ต้องส่งเพิ่ม 150 (Plan−Stock−NG), Gap -250 -> 0 after delivering 250", () => {
+test("NG math: Plan 1000, Stock LG 800, NG 50 => ต้องส่งเพิ่ม 250 (Plan−Stock+NG), Gap -250 -> 0 after delivering 250", () => {
   const trucks = SEEDED_TRUCKS.map((t) => ({ ...t }));
   const planWithNg = {
     deliveryDate: "2026-11-30",
@@ -139,11 +139,11 @@ test("NG math: Plan 1000, Stock LG 800, NG 50 => ต้องส่งเพิ�
     updatedAt: null,
   };
 
-  // Before deliveries: ต้องส่งเพิ่ม = max(0, 1000−800−50) = 150; Gap = 800−50−1000 = -250
+  // Before deliveries: ต้องส่งเพิ่ม = max(0, 1000−800+50) = 250; Gap = 800−50−1000 = -250
   const before = computeDailySummary(planWithNg, trucks, []);
   assert.equal(before.tdNg, 50);
   assert.equal(before.totalNg, 50);
-  assert.equal(before.tdNetToDeliver, 150);
+  assert.equal(before.tdNetToDeliver, 250);
   assert.equal(before.tdGap, -250);
   assert.equal(before.tdProgressPct, 75);
   assert.equal(before.tdStatus, "waiting");
@@ -206,7 +206,7 @@ test("NG math: Plan 1000, Stock LG 800, NG 50 => ต้องส่งเพิ�
   assert.equal(after.tdStatus, "completed");
   assert.equal(after.overallStatus, "completed");
 
-  // Edge case: NG > Stock LG => progress 0%; ต้องส่งเพิ่ม = max(0, Plan−Stock−NG); Gap = Stock−NG−Plan
+  // Edge case: NG > Stock LG => progress 0%; ต้องส่งเพิ่ม = max(0, Plan−Stock+NG); Gap = Stock−NG−Plan
   const ngExceedsStock = computeDailySummary(
     {
       deliveryDate: "2026-11-30",
@@ -224,7 +224,7 @@ test("NG math: Plan 1000, Stock LG 800, NG 50 => ต้องส่งเพิ�
     trucks,
     [],
   );
-  assert.equal(ngExceedsStock.tdNetToDeliver, 40); // max(0, 100−10−50)
+  assert.equal(ngExceedsStock.tdNetToDeliver, 140); // max(0, 100−10+50)
   assert.equal(ngExceedsStock.tdGap, -140); // 10−50−100
   assert.equal(ngExceedsStock.tdProgressPct, 0);
   assert.equal(ngExceedsStock.tdStatus, "waiting");
@@ -318,8 +318,8 @@ test("repository persists Stock LG + NG per date, running gaps, free qty, and CS
   assert.equal(initial.trucks.filter((t) => t.lane === "tub").length, 11);
   assert.equal(initial.trucks.filter((t) => t.lane === "motor").length, 3);
 
-  // TD: Plan 1000, Stock 800, NG 50 => need max(0,150)=150, Gap -250
-  // TB: Plan 268, Stock 176, NG 10 => need max(0,82)=82, Gap -102
+  // TD: Plan 1000, Stock 800, NG 50 => need max(0,1000−800+50)=250, Gap -250
+  // TB: Plan 268, Stock 176, NG 10 => need max(0,268−176+10)=102, Gap -102
   const afterPlan = await upsertDailyPlan({
     date: dateA,
     tdPlan: 1000,
@@ -333,8 +333,8 @@ test("repository persists Stock LG + NG per date, running gaps, free qty, and CS
   assert.equal(afterPlan.plan.tbStockLg, 176);
   assert.equal(afterPlan.plan.tdNg, 50);
   assert.equal(afterPlan.plan.tbNg, 10);
-  assert.equal(afterPlan.summary.tdNetToDeliver, 150);
-  assert.equal(afterPlan.summary.tbNetToDeliver, 82);
+  assert.equal(afterPlan.summary.tdNetToDeliver, 250);
+  assert.equal(afterPlan.summary.tbNetToDeliver, 102);
   assert.equal(afterPlan.summary.tdGap, -250);
   assert.equal(afterPlan.summary.tbGap, -102);
   assert.equal(afterPlan.summary.totalGap, -352);
@@ -411,11 +411,11 @@ test("repository persists Stock LG + NG per date, running gaps, free qty, and CS
   assert.ok(csv.includes("Tub / Drum"));
   const stockIdx = csv.indexOf("Stock LG (ชิ้น)");
   const ngIdx = csv.indexOf("NG งานเสีย (ชิ้น)");
-  const needIdx = csv.indexOf("ต้องส่งเพิ่มสุทธิ (Plan-Stock LG-NG)");
+  const needIdx = csv.indexOf("ต้องส่งเพิ่มสุทธิ (Plan-Stock LG+NG)");
   assert.ok(stockIdx > 0 && ngIdx > stockIdx && needIdx > ngIdx, "NG column must sit between Stock LG and ต้องส่งเพิ่มสุทธิ");
-  // Plan, Stock, NG, ต้องส่งเพิ่มสุทธิ (Plan-Stock LG-NG), ส่งแล้ว, Gap
-  assert.ok(csv.includes("AJQ75298110,TD,1000,800,50,150,92,-158"));
-  assert.ok(csv.includes("AJQ75298114,TB,268,176,10,82,52,-50"));
+  // Plan, Stock, NG, ต้องส่งเพิ่มสุทธิ (Plan-Stock LG+NG), ส่งแล้ว, Gap
+  assert.ok(csv.includes("AJQ75298110,TD,1000,800,50,250,92,-158"));
+  assert.ok(csv.includes("AJQ75298114,TB,268,176,10,102,52,-50"));
   assert.ok(!csv.includes(PARTS.MOTOR.code), "Tub CSV must not include Motor part row");
   assert.ok(csv.includes('"มี Small part, รอบเช้า"'));
   assert.ok(csv.includes("'=FORMULA_TEST"));
@@ -465,14 +465,14 @@ test("Motor New Motech pcs↔cart and unified Gap math (Stock LG = Begin stock)"
     updatedAt: null,
   };
   const before = computeDailySummary(plan, trucks, []);
-  // Motor: Plan 400, Begin 80, NG 0 => ต้องส่งเพิ่ม 320; Gap -320
+  // Motor: Plan 400, Stock LG 80, NG 0 => ต้องส่งเพิ่ม 320; Gap -320
   assert.equal(before.motorNetToDeliver, 320);
   assert.equal(before.motorGap, -320);
   assert.equal(before.motorStatus, "waiting");
 
-  // Motor with NG: Plan−Stock−NG (not +NG); Gap = Stock+delivered−NG−Plan
+  // Motor with NG: Plan−Stock+NG; Gap = Stock+delivered−NG−Plan
   const withNg = computeDailySummary({ ...plan, motorNg: 20 }, trucks, []);
-  assert.equal(withNg.motorNetToDeliver, 300); // max(0, 400−80−20)
+  assert.equal(withNg.motorNetToDeliver, 340); // max(0, 400−80+20)
   assert.equal(withNg.motorGap, -340); // 80−20−400
 
   const trips = [
@@ -859,10 +859,10 @@ test("Gap คงเหลือ and summary KPIs are fully path-scoped (tub_drum
       tbNg: 0,
       motorNg: 0,
       totalNg: 10,
-      tdNetToDeliver: 90,
+      tdNetToDeliver: 110,
       tbNetToDeliver: 0,
       motorNetToDeliver: 50,
-      totalNetToDeliver: 140,
+      totalNetToDeliver: 160,
       tdDelivered: 90,
       tbDelivered: 25,
       motorDelivered: 1079,
@@ -894,7 +894,7 @@ test("Gap คงเหลือ and summary KPIs are fully path-scoped (tub_drum
   assert.equal(tub.summary.totalPlan, 200);
   assert.equal(tub.summary.totalStockLg, 100);
   assert.equal(tub.summary.totalNg, 10);
-  assert.equal(tub.summary.totalNetToDeliver, 90); // max(0, 200-100-10)
+  assert.equal(tub.summary.totalNetToDeliver, 110); // max(0, 200-100+10)
   assert.equal(tub.summary.totalDelivered, 40); // motorQty 999 stripped
   assert.equal(tub.summary.motorDelivered, 0);
   assert.equal(tub.summary.totalGap, -70); // 100+40-10-200

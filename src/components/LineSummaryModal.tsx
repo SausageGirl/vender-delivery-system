@@ -117,7 +117,7 @@ export function LineSummaryModal({
       ) {
         await navigator.share({
           title: `${APP_TITLE} ${formatThaiDate(data.date, "short")}`,
-          text: `${APP_TITLE} ประจำวันที่ ${formatThaiDate(data.date, "short")} | Plan ${data.summary.totalPlan} | Stock LG ${data.summary.totalStockLg} | NG -${data.summary.totalNg} | ${lane === "motor" ? "ต้องส่งเพิ่ม" : "ต้องส่งเพิ่มสุทธิ (Plan-Stock LG-NG)"} ${data.summary.totalNetToDeliver} | ส่งแล้ว ${data.summary.totalDelivered} | Gap ${formatSignedGap(data.summary.totalGap)}`,
+          text: `${APP_TITLE} ประจำวันที่ ${formatThaiDate(data.date, "short")} | Plan ${data.summary.totalPlan} | Stock LG ${data.summary.totalStockLg} | NG -${data.summary.totalNg} | ${lane === "motor" ? "ต้องส่งเพิ่ม" : "ต้องส่งเพิ่มสุทธิ (Plan-Stock LG+NG)"} ${data.summary.totalNetToDeliver} | ส่งแล้ว ${data.summary.totalDelivered} | Gap ${formatSignedGap(data.summary.totalGap)}`,
           files: [file],
         });
         setFeedback("เปิดหน้าต่างแชร์เรียบร้อยแล้ว");

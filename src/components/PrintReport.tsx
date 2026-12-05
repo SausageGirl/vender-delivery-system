@@ -19,7 +19,7 @@ interface PrintReportProps {
 export function PrintReport({ data, lane }: PrintReportProps) {
   const { date, summary, trips } = data;
   const isMotor = lane === "motor";
-  const stockLabel = isMotor ? "Begin stock" : "Stock LG";
+  const stockLabel = "Stock LG";
 
   return (
     <div className="print-only hidden bg-white text-slate-900 p-2">
@@ -64,7 +64,7 @@ export function PrintReport({ data, lane }: PrintReportProps) {
         </div>
         <div className="rounded-lg border border-slate-300 p-2">
           <p className="text-[11px] text-amber-800 font-semibold">
-            {isMotor ? "ต้องส่งเพิ่ม" : "ต้องส่งเพิ่มสุทธิ (Plan-Stock LG-NG)"}
+            {isMotor ? "ต้องส่งเพิ่ม" : "ต้องส่งเพิ่มสุทธิ (Plan-Stock LG+NG)"}
           </p>
           <p className="text-lg font-extrabold tabular-nums text-amber-800 mt-0.5">
             {summary.totalNetToDeliver.toLocaleString()}
@@ -103,7 +103,7 @@ export function PrintReport({ data, lane }: PrintReportProps) {
               <th className="border border-slate-300 px-2 py-1.5 text-right">{stockLabel}</th>
               <th className="border border-slate-300 px-2 py-1.5 text-right text-orange-700">NG (−)</th>
               <th className="border border-slate-300 px-2 py-1.5 text-right">
-                {isMotor ? "ต้องส่งเพิ่ม" : "ต้องส่งเพิ่มสุทธิ (Plan-Stock LG-NG)"}
+                {isMotor ? "ต้องส่งเพิ่ม" : "ต้องส่งเพิ่มสุทธิ (Plan-Stock LG+NG)"}
               </th>
               <th className="border border-slate-300 px-2 py-1.5 text-right">ส่งแล้วจำนวน</th>
               <th className="border border-slate-300 px-2 py-1.5 text-right">Gap</th>
