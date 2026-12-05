@@ -761,27 +761,17 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
             className={`grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 transition-opacity ${loadingDate ? "opacity-60" : "opacity-100"}`}
           >
             <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-bold text-slate-500">Total Plan</p>
-                <span
-                  className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
-                    isMotorLane
-                      ? "bg-teal-50 text-teal-700"
-                      : "bg-slate-100 text-slate-600"
-                  }`}
-                >
-                  {isMotorLane ? "Motor" : "TD+TB"}
-                </span>
-              </div>
+              <p className="text-xs font-bold text-slate-500">Total Plan</p>
               <p className="mt-2 text-2xl sm:text-3xl font-extrabold tabular-nums text-slate-900">
                 {summary.totalPlan.toLocaleString()}
                 <span className="ml-1 text-xs font-semibold text-slate-500">ชิ้น</span>
               </p>
-              <p className="mt-1.5 text-[11px] text-slate-500 tabular-nums">
-                {isMotorLane
-                  ? PARTS.MOTOR.code
-                  : `TD ${summary.tdPlan.toLocaleString()} • TB ${summary.tbPlan.toLocaleString()}`}
-              </p>
+              {!isMotorLane && (
+                <p className="mt-1.5 text-[11px] text-slate-500 tabular-nums">
+                  TD {summary.tdPlan.toLocaleString()} • TB{" "}
+                  {summary.tbPlan.toLocaleString()}
+                </p>
+              )}
             </div>
 
             <div className="rounded-2xl border border-violet-200 bg-gradient-to-br from-violet-50/80 to-white p-4 shadow-xs">
@@ -793,9 +783,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                 {summary.totalStockLg.toLocaleString()}
                 <span className="ml-1 text-xs font-semibold text-violet-500">ชิ้น</span>
               </p>
-              <p className="mt-1.5 text-[11px] text-slate-600">
-                {isMotorLane ? "Begin stock Motor" : "ของเหลือวันก่อน"}
-              </p>
+              <p className="mt-1.5 text-[11px] text-slate-600">ของเหลือวันก่อน</p>
             </div>
 
             <div className="rounded-2xl border border-orange-200 bg-gradient-to-br from-orange-50/80 to-white p-4 shadow-xs">
@@ -810,16 +798,11 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
             </div>
 
             <div className="rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50/70 to-white p-4 shadow-xs">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-bold text-amber-800">
-                  {isMotorLane
-                    ? "ต้องส่งเพิ่ม"
-                    : "ต้องส่งเพิ่มสุทธิ (Plan-Stock LG-NG)"}
-                </p>
-                <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
-                  {laneLabel(activeLane)}
-                </span>
-              </div>
+              <p className="text-xs font-bold text-amber-800">
+                {isMotorLane
+                  ? "ต้องส่งเพิ่ม"
+                  : "ต้องส่งเพิ่มสุทธิ (Plan-Stock LG-NG)"}
+              </p>
               <p className="mt-2 text-2xl sm:text-3xl font-extrabold tabular-nums text-amber-900">
                 {summary.totalNetToDeliver.toLocaleString()}
                 <span className="ml-1 text-xs font-semibold text-amber-700">ชิ้น</span>
@@ -848,22 +831,11 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                   ? "border-emerald-200 bg-gradient-to-br from-emerald-50/80 to-white"
                   : "border-rose-200 bg-gradient-to-br from-rose-50/70 to-white"
               }`}
-              aria-label={`Gap คงเหลือ ${laneLabel(activeLane)}`}
+              aria-label="Gap คงเหลือ"
             >
               <div className="flex items-center justify-between gap-1">
                 <p className="text-xs font-bold text-slate-600">Gap คงเหลือ</p>
-                <div className="flex items-center gap-1">
-                  <span
-                    className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
-                      isMotorLane
-                        ? "bg-teal-50 text-teal-700"
-                        : "bg-slate-100 text-slate-600"
-                    }`}
-                  >
-                    {laneLabel(activeLane)}
-                  </span>
-                  <StatusBadge status={summary.overallStatus} size="sm" />
-                </div>
+                <StatusBadge status={summary.overallStatus} size="sm" />
               </div>
               <p
                 className={`mt-2 text-2xl sm:text-3xl font-extrabold tabular-nums ${
@@ -1361,7 +1333,7 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                   <span className="font-bold text-slate-900">
                     {summary.totalNetToDeliver.toLocaleString()} ชิ้น
                   </span>{" "}
-                  • Gap คงเหลือ ({laneLabel(activeLane)}){" "}
+                  • Gap คงเหลือ{" "}
                   <span className="font-bold text-blue-700">
                     {formatSignedGap(summary.totalGap)} ชิ้น
                   </span>
