@@ -814,7 +814,11 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
 
             <div className="rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50/70 to-white p-4 shadow-xs">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-bold text-amber-800">ต้องส่งเพิ่ม</p>
+                <p className="text-xs font-bold text-amber-800">
+                  {isMotorLane
+                    ? "ต้องส่งเพิ่ม"
+                    : "ต้องส่งเพิ่มสุทธิ (Plan-Stock LG-NG)"}
+                </p>
                 <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
                   {laneLabel(activeLane)}
                 </span>
@@ -877,7 +881,9 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                 <p className="text-xs text-slate-500">
                   สูตรคำนวณ:{" "}
                   <span className="font-semibold text-slate-700">
-                    ต้องส่งเพิ่ม = Total Plan − {stockLabel} − NG
+                    {isMotorLane
+                      ? `ต้องส่งเพิ่ม = Total Plan − ${stockLabel} − NG`
+                      : "ต้องส่งเพิ่มสุทธิ (Plan-Stock LG-NG)"}
                   </span>{" "}
                   •{" "}
                   <span className="font-semibold text-slate-700">
@@ -905,7 +911,11 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
                       <th className="pb-2.5 text-right w-28 text-orange-700">
                         NG (งานเสีย)
                       </th>
-                      <th className="pb-2.5 text-right">ต้องส่งเพิ่ม</th>
+                      <th className="pb-2.5 text-right">
+                        {isMotorLane
+                          ? "ต้องส่งเพิ่ม"
+                          : "ต้องส่งเพิ่มสุทธิ (Plan-Stock LG-NG)"}
+                      </th>
                       <th className="pb-2.5 text-right">ส่งแล้วจำนวน</th>
                       <th className="pb-2.5 text-right">Gap</th>
                       <th className="pb-2.5 text-left pl-4 w-36">ความคืบหน้า</th>
@@ -1330,7 +1340,9 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
 
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
                 <p className="text-xs text-slate-600 tabular-nums">
-                  ต้องส่งเพิ่มสุทธิ (Plan − {stockLabel} − NG):{" "}
+                  {isMotorLane
+                    ? `ต้องส่งเพิ่ม (Plan − ${stockLabel} − NG): `
+                    : "ต้องส่งเพิ่มสุทธิ (Plan-Stock LG-NG): "}
                   <span className="font-bold text-slate-900">
                     {summary.totalNetToDeliver.toLocaleString()} ชิ้น
                   </span>{" "}

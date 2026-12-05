@@ -411,9 +411,9 @@ test("repository persists Stock LG + NG per date, running gaps, free qty, and CS
   assert.ok(csv.includes("Tub / Drum"));
   const stockIdx = csv.indexOf("Stock LG (ชิ้น)");
   const ngIdx = csv.indexOf("NG งานเสีย (ชิ้น)");
-  const needIdx = csv.indexOf("ต้องส่งเพิ่ม (Plan - Stock - NG)");
-  assert.ok(stockIdx > 0 && ngIdx > stockIdx && needIdx > ngIdx, "NG column must sit between Stock LG and ต้องส่งเพิ่ม");
-  // Plan, Stock, NG, ต้องส่งเพิ่ม (Plan−Stock−NG), ส่งแล้ว, Gap
+  const needIdx = csv.indexOf("ต้องส่งเพิ่มสุทธิ (Plan-Stock LG-NG)");
+  assert.ok(stockIdx > 0 && ngIdx > stockIdx && needIdx > ngIdx, "NG column must sit between Stock LG and ต้องส่งเพิ่มสุทธิ");
+  // Plan, Stock, NG, ต้องส่งเพิ่มสุทธิ (Plan-Stock LG-NG), ส่งแล้ว, Gap
   assert.ok(csv.includes("AJQ75298110,TD,1000,800,50,150,92,-158"));
   assert.ok(csv.includes("AJQ75298114,TB,268,176,10,82,52,-50"));
   assert.ok(!csv.includes(PARTS.MOTOR.code), "Tub CSV must not include Motor part row");
