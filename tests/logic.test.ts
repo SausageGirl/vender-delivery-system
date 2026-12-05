@@ -22,7 +22,11 @@ import {
   SEEDED_TRUCKS,
 } from "../src/lib/constants";
 import { buildDailyCsv, escapeCsvCell } from "../src/lib/csv";
-import { scopeDailyData } from "../src/lib/lanes";
+import {
+  inferTripLaneFromQty,
+  scopeDailyData,
+  uiLaneToTripLane,
+} from "../src/lib/lanes";
 import {
   createTrip,
   deleteTrip,
@@ -153,6 +157,7 @@ test("NG math: Plan 1000, Stock LG 800, NG 50 => ต้องส่งเพิ�
       truckId: 1,
       driverName: "นายสุวิทย์",
       licensePlate: "72-5853",
+      lane: "tub_drum" as const,
       tdQty: 100,
       tbQty: 0,
       motorQty: 0,
@@ -174,6 +179,7 @@ test("NG math: Plan 1000, Stock LG 800, NG 50 => ต้องส่งเพิ�
       truckId: 2,
       driverName: "นายสุมิตร",
       licensePlate: "72-4615",
+      lane: "tub_drum" as const,
       tdQty: 150,
       tbQty: 0,
       motorQty: 0,
@@ -261,6 +267,7 @@ test("Stock LG math with NG=0 matches Excel sheet exactly", () => {
     truckId: 1,
     driverName: "นายสุมิตร",
     licensePlate: "72-4615",
+    lane: "tub_drum" as const,
     tdQty,
     tbQty,
     motorQty: 0,
@@ -360,12 +367,14 @@ test("repository persists Stock LG + NG per date, running gaps, free qty, and CS
   const t1 = await createTrip({
     date: dateA,
     truckId: 1,
+    lane: "tub_drum",
     tdQty: 72,
     tbQty: 0,
     departureTime: "07:30",
     note: "มี Small part, รอบเช้า",
   });
   assert.equal(t1.data.trips[0].tripNumber, 1);
+  assert.equal(t1.data.trips[0].lane, "tub_drum");
   assert.equal(t1.data.trips[0].departureTime, "07:30");
   assert.equal(t1.data.trips[0].runningGapTd, -178);
   assert.equal(t1.data.trips[0].runningGapTb, -102);
@@ -374,6 +383,7 @@ test("repository persists Stock LG + NG per date, running gaps, free qty, and CS
   const t2 = await createTrip({
     date: dateA,
     truckId: 1,
+    lane: "tub_drum",
     tdQty: 0,
     tbQty: 72,
     departureTime: "08:15",
@@ -466,6 +476,7 @@ test("Motor New Motech pcs↔cart and unified Gap math (Stock LG = Begin stock)"
       truckId: null,
       driverName: "ไม่ระบุรถ",
       licensePlate: "ไม่ระบุรถ",
+      lane: "motor" as const,
       tdQty: 0,
       tbQty: 0,
       motorQty: 120,
@@ -487,6 +498,7 @@ test("Motor New Motech pcs↔cart and unified Gap math (Stock LG = Begin stock)"
       truckId: null,
       driverName: "ไม่ระบุรถ",
       licensePlate: "ไม่ระบุรถ",
+      lane: "motor" as const,
       tdQty: 0,
       tbQty: 0,
       motorQty: 200,
@@ -558,6 +570,7 @@ test("Motor unified trips use ไม่ระบุรถ and appear in daily CS
   const m1 = await createTrip({
     date,
     truckId: null,
+    lane: "motor",
     tdQty: 0,
     tbQty: 0,
     motorQty: 120,
@@ -565,6 +578,7 @@ test("Motor unified trips use ไม่ระบุรถ and appear in daily CS
     note: "รอบเช้า",
   });
   assert.equal(m1.data.trips[0].truckId, null);
+  assert.equal(m1.data.trips[0].lane, "motor");
   assert.equal(m1.data.trips[0].licensePlate, "ไม่ระบุรถ");
   assert.equal(m1.data.trips[0].motorQty, 120);
   assert.equal(m1.data.summary.motorDelivered, 120);
@@ -573,6 +587,7 @@ test("Motor unified trips use ไม่ระบุรถ and appear in daily CS
   const m2 = await createTrip({
     date,
     truckId: null,
+    lane: "motor",
     tdQty: 0,
     tbQty: 0,
     motorQty: 280,
@@ -614,23 +629,94 @@ test("Motor unified trips use ไม่ระบุรถ and appear in daily CS
   const motorPlateTrip = await createTrip({
     date,
     truckId: 12,
+    lane: "motor",
     tdQty: 0,
     tbQty: 0,
     motorQty: 320,
     departureTime: "15:00",
   });
   assert.equal(motorPlateTrip.data.trips.at(-1)?.licensePlate, "68-6593");
+  assert.equal(motorPlateTrip.data.trips.at(-1)?.lane, "motor");
   assert.equal(motorPlateTrip.data.trips.at(-1)?.motorQty, 320);
 
   const scopedMotor = scopeDailyData(motorPlateTrip.data, "motor");
   assert.equal(scopedMotor.trucks.length, 3);
-  assert.ok(scopedMotor.trips.every((t) => t.motorQty > 0));
+  assert.ok(scopedMotor.trips.every((t) => t.lane === "motor"));
   assert.equal(scopedMotor.summary.motorDelivered, 520);
 
   const scopedTub = scopeDailyData(motorPlateTrip.data, "tub");
   assert.equal(scopedTub.trucks.length, 11);
   assert.equal(scopedTub.trips.length, 0);
   assert.equal(scopedTub.summary.motorDelivered, 0);
+});
+
+test("trip.lane isolates Tub/Drum vs Motor summaries even when qty could confuse", async () => {
+  delete process.env.DATABASE_URL;
+  const date = "2026-12-07";
+
+  assert.equal(uiLaneToTripLane("tub"), "tub_drum");
+  assert.equal(uiLaneToTripLane("motor"), "motor");
+  assert.equal(inferTripLaneFromQty(72, 0, 0), "tub_drum");
+  assert.equal(inferTripLaneFromQty(0, 0, 320), "motor");
+  assert.equal(inferTripLaneFromQty(10, 0, 40), "tub_drum");
+
+  await upsertDailyPlan({
+    date,
+    tdPlan: 100,
+    tbPlan: 50,
+    tdStockLg: 0,
+    tbStockLg: 0,
+    motorPlan: 400,
+    motorStockLg: 0,
+  });
+
+  const tub = await createTrip({
+    date,
+    truckId: 1,
+    lane: "tub_drum",
+    tdQty: 72,
+    tbQty: 0,
+    motorQty: 0,
+    departureTime: "08:00",
+  });
+  assert.equal(tub.data.trips[0].lane, "tub_drum");
+
+  const motor = await createTrip({
+    date,
+    truckId: null,
+    lane: "motor",
+    tdQty: 0,
+    tbQty: 0,
+    motorQty: 320,
+    departureTime: "09:00",
+  });
+  assert.equal(motor.data.trips.length, 2);
+  assert.equal(motor.data.trips[1].lane, "motor");
+
+  // Motor tab must not inherit Tub trip count/list/KPIs
+  const motorView = scopeDailyData(motor.data, "motor");
+  assert.equal(motorView.trips.length, 1);
+  assert.equal(motorView.summary.totalTrips, 1);
+  assert.equal(motorView.summary.tdDelivered, 0);
+  assert.equal(motorView.summary.motorDelivered, 320);
+  assert.equal(motorView.summary.truckStatusCounts.total, 3);
+
+  const tubView = scopeDailyData(motor.data, "tub");
+  assert.equal(tubView.trips.length, 1);
+  assert.equal(tubView.summary.totalTrips, 1);
+  assert.equal(tubView.summary.tdDelivered, 72);
+  assert.equal(tubView.summary.motorDelivered, 0);
+  assert.equal(tubView.summary.truckStatusCounts.total, 11);
+
+  const tubCsv = buildDailyCsv(motor.data, "tub");
+  assert.ok(tubCsv.includes("Tub / Drum"));
+  assert.ok(!tubCsv.includes("320"));
+  assert.ok(tubCsv.includes("72"));
+
+  const motorCsv = buildDailyCsv(motor.data, "motor");
+  assert.ok(motorCsv.includes("Motor"));
+  assert.ok(motorCsv.includes("320"));
+  assert.ok(!motorCsv.includes(",72,"));
 });
 
 test("export filenames format Asia/Bangkok HHmm (UTC+7) including midnight rollover", () => {

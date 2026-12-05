@@ -11,12 +11,19 @@ import {
 } from "./calculations";
 import { MAX_TRIPS_PER_DAY, TRUCK_CAPACITY } from "./constants";
 import { sql, withTransaction, type QueryFn } from "./db";
+import {
+  inferTripLaneFromQty,
+  isTripLane,
+  parseTripLane,
+  tripLaneToUiLane,
+} from "./lanes";
 import type {
   DailyDataResponse,
   DailyPlan,
   DeliveryLane,
   DeliveryStatus,
   DeliveryTrip,
+  TripLane,
   Truck,
 } from "./types";
 
@@ -50,6 +57,7 @@ interface TripRow {
   truck_id: number | null;
   driver_name: string | null;
   license_plate: string | null;
+  lane?: string | null;
   td_qty: number;
   tb_qty: number;
   motor_qty: number;
@@ -92,6 +100,9 @@ function mapTrip(row: TripRow): DeliveryTrip {
     row.truck_id === null || row.truck_id === undefined
       ? null
       : Number(row.truck_id);
+  const lane: TripLane = isTripLane(row.lane)
+    ? row.lane
+    : inferTripLaneFromQty(tdQty, tbQty, motorQty);
   return {
     id: Number(row.id),
     deliveryDate: row.delivery_date,
@@ -99,6 +110,7 @@ function mapTrip(row: TripRow): DeliveryTrip {
     truckId,
     driverName: truckId === null ? "ไม่ระบุรถ" : (row.driver_name ?? ""),
     licensePlate: truckId === null ? "ไม่ระบุรถ" : (row.license_plate ?? ""),
+    lane,
     tdQty,
     tbQty,
     motorQty,
@@ -113,6 +125,20 @@ function mapTrip(row: TripRow): DeliveryTrip {
     createdAt: toIsoString(row.created_at),
     updatedAt: toIsoString(row.updated_at),
   };
+}
+
+function resolveTripLane(
+  inputLane: unknown,
+  tdQty: number,
+  tbQty: number,
+  motorQty: number,
+): TripLane {
+  if (isTripLane(inputLane)) return inputLane;
+  if (inputLane === "tub") return "tub_drum";
+  if (typeof inputLane === "string" && inputLane.trim() !== "") {
+    return parseTripLane(inputLane);
+  }
+  return inferTripLaneFromQty(tdQty, tbQty, motorQty);
 }
 
 export class DomainError extends Error {
@@ -166,6 +192,7 @@ async function fetchDailyWithQuery(
     query<TripRow>(
       `SELECT t.id, t.delivery_date, t.trip_number, t.truck_id,
               tr.driver_name, tr.license_plate,
+              COALESCE(t.lane, 'tub_drum') AS lane,
               t.td_qty, t.tb_qty, t.motor_qty, t.departure_time, t.status, t.note,
               t.created_at, t.updated_at
        FROM delivery_trips t
@@ -290,12 +317,19 @@ function resolveTruckId(
   tdQty: number,
   tbQty: number,
   motorQty: number,
+  tripLane: TripLane,
 ): { ok: true; truckId: number | null } | { ok: false; error: string } {
   const tubQty = tdQty + tbQty;
   const wantsUnspecified =
     truckId === null || truckId === undefined || truckId === "" || truckId === 0;
 
   if (wantsUnspecified) {
+    if (tripLane !== "motor") {
+      return {
+        ok: false,
+        error: "เที่ยว Tub/Drum ต้องเลือกรถขนส่ง (ทะเบียน/คนขับ)",
+      };
+    }
     if (tubQty > 0) {
       return {
         ok: false,
@@ -320,6 +354,7 @@ function resolveTruckId(
 export async function createTrip(input: {
   date: unknown;
   truckId?: unknown;
+  lane?: unknown;
   tdQty: unknown;
   tbQty: unknown;
   motorQty?: unknown;
@@ -340,11 +375,19 @@ export async function createTrip(input: {
     throw new DomainError(qtyCheck.error, 400);
   }
 
+  const tripLane = resolveTripLane(
+    input.lane,
+    qtyCheck.tdQty,
+    qtyCheck.tbQty,
+    qtyCheck.motorQty,
+  );
+
   const truckResolved = resolveTruckId(
     input.truckId,
     qtyCheck.tdQty,
     qtyCheck.tbQty,
     qtyCheck.motorQty,
+    tripLane,
   );
   if (!truckResolved.ok) {
     throw new DomainError(truckResolved.error, 400);
@@ -378,12 +421,7 @@ export async function createTrip(input: {
       if (truckRows.length === 0) {
         throw new DomainError("ไม่พบข้อมูลรถขนส่งที่เลือก", 404);
       }
-      assertTruckMatchesLane(
-        truckRows[0].lane,
-        qtyCheck.tdQty,
-        qtyCheck.tbQty,
-        qtyCheck.motorQty,
-      );
+      assertTruckMatchesTripLane(truckRows[0].lane, tripLane);
     }
 
     const statsRows = await query<{ cnt: string | number; max_num: string | number }>(
@@ -403,13 +441,14 @@ export async function createTrip(input: {
 
     const inserted = await query<{ id: number }>(
       `INSERT INTO delivery_trips
-         (delivery_date, trip_number, truck_id, td_qty, tb_qty, motor_qty, departure_time, status, note, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), NOW())
+         (delivery_date, trip_number, truck_id, lane, td_qty, tb_qty, motor_qty, departure_time, status, note, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW(), NOW())
        RETURNING id`,
       [
         dateStr,
         nextTripNumber,
         truckId,
+        tripLane,
         qtyCheck.tdQty,
         qtyCheck.tbQty,
         qtyCheck.motorQty,
@@ -424,23 +463,17 @@ export async function createTrip(input: {
   });
 }
 
-function assertTruckMatchesLane(
-  laneRaw: string,
-  tdQty: number,
-  tbQty: number,
-  motorQty: number,
+function assertTruckMatchesTripLane(
+  truckLaneRaw: string,
+  tripLane: TripLane,
 ): void {
-  const lane: DeliveryLane = laneRaw === "motor" ? "motor" : "tub";
-  const tubQty = tdQty + tbQty;
-  if (tubQty > 0 && motorQty === 0 && lane !== "tub") {
+  const truckLane: DeliveryLane =
+    truckLaneRaw === "motor" ? "motor" : "tub";
+  if (truckLane !== tripLaneToUiLane(tripLane)) {
     throw new DomainError(
-      "เที่ยว Tub/Drum ต้องใช้รถในฟลีท Tub/Drum เท่านั้น",
-      400,
-    );
-  }
-  if (motorQty > 0 && tubQty === 0 && lane !== "motor") {
-    throw new DomainError(
-      "เที่ยว Motor ต้องใช้รถในฟลีท Motor เท่านั้น (หรือไม่ระบุรถ)",
+      tripLane === "motor"
+        ? "เที่ยว Motor ต้องใช้รถในฟลีท Motor เท่านั้น (หรือไม่ระบุรถ)"
+        : "เที่ยว Tub/Drum ต้องใช้รถในฟลีท Tub/Drum เท่านั้น",
       400,
     );
   }
@@ -467,6 +500,7 @@ export async function updateTrip(
       id: number;
       delivery_date: string;
       truck_id: number | null;
+      lane: string | null;
       td_qty: number;
       tb_qty: number;
       motor_qty: number;
@@ -474,7 +508,8 @@ export async function updateTrip(
       status: string;
       note: string;
     }>(
-      `SELECT id, delivery_date, truck_id, td_qty, tb_qty, motor_qty, departure_time, status, note
+      `SELECT id, delivery_date, truck_id, COALESCE(lane, 'tub_drum') AS lane,
+              td_qty, tb_qty, motor_qty, departure_time, status, note
        FROM delivery_trips
        WHERE id = $1`,
       [tripId],
@@ -497,6 +532,14 @@ export async function updateTrip(
       throw new DomainError(qtyCheck.error, 400);
     }
 
+    // Lane is durable: edits keep the trip on its original tab path.
+    const tripLane = resolveTripLane(
+      existing.lane,
+      qtyCheck.tdQty,
+      qtyCheck.tbQty,
+      qtyCheck.motorQty,
+    );
+
     const truckInput =
       input.truckId !== undefined ? input.truckId : existing.truck_id;
     const truckResolved = resolveTruckId(
@@ -504,6 +547,7 @@ export async function updateTrip(
       qtyCheck.tdQty,
       qtyCheck.tbQty,
       qtyCheck.motorQty,
+      tripLane,
     );
     if (!truckResolved.ok) {
       throw new DomainError(truckResolved.error, 400);
@@ -519,12 +563,7 @@ export async function updateTrip(
       if (truckCheck.length === 0) {
         throw new DomainError("ไม่พบข้อมูลรถขนส่งที่เลือก", 404);
       }
-      assertTruckMatchesLane(
-        truckCheck[0].lane,
-        qtyCheck.tdQty,
-        qtyCheck.tbQty,
-        qtyCheck.motorQty,
-      );
+      assertTruckMatchesTripLane(truckCheck[0].lane, tripLane);
     }
 
     let nextStatus: DeliveryStatus = isDeliveryStatus(existing.status)
@@ -547,16 +586,18 @@ export async function updateTrip(
     await query(
       `UPDATE delivery_trips
        SET truck_id = $1,
-           td_qty = $2,
-           tb_qty = $3,
-           motor_qty = $4,
-           departure_time = $5,
-           status = $6,
-           note = $7,
+           lane = $2,
+           td_qty = $3,
+           tb_qty = $4,
+           motor_qty = $5,
+           departure_time = $6,
+           status = $7,
+           note = $8,
            updated_at = NOW()
-       WHERE id = $8`,
+       WHERE id = $9`,
       [
         nextTruckId,
+        tripLane,
         qtyCheck.tdQty,
         qtyCheck.tbQty,
         qtyCheck.motorQty,

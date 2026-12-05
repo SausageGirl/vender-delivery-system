@@ -4,6 +4,7 @@ import type {
   DailyPlan,
   DeliveryLane,
   DeliveryTrip,
+  TripLane,
   Truck,
 } from "./types";
 
@@ -11,23 +12,55 @@ export function isDeliveryLane(value: unknown): value is DeliveryLane {
   return value === "tub" || value === "motor";
 }
 
+export function isTripLane(value: unknown): value is TripLane {
+  return value === "tub_drum" || value === "motor";
+}
+
+/** Map UI / truck fleet tab → durable trip.lane value */
+export function uiLaneToTripLane(lane: DeliveryLane): TripLane {
+  return lane === "motor" ? "motor" : "tub_drum";
+}
+
+export function tripLaneToUiLane(lane: TripLane): DeliveryLane {
+  return lane === "motor" ? "motor" : "tub";
+}
+
+export function parseTripLane(value: unknown): TripLane {
+  if (value === "motor") return "motor";
+  if (value === "tub_drum" || value === "tub") return "tub_drum";
+  return "tub_drum";
+}
+
+/**
+ * Infer trip lane from quantities (migration backfill / legacy fallback only).
+ * Prefer explicit trip.lane once persisted.
+ */
+export function inferTripLaneFromQty(
+  tdQty: number,
+  tbQty: number,
+  motorQty: number,
+): TripLane {
+  if (motorQty > 0 && tdQty === 0 && tbQty === 0) return "motor";
+  return "tub_drum";
+}
+
 export function laneLabel(lane: DeliveryLane): string {
   return lane === "tub" ? "Tub / Drum" : "Motor";
 }
 
 export function isTubTrip(trip: DeliveryTrip): boolean {
-  return trip.motorQty === 0;
+  return trip.lane === "tub_drum";
 }
 
 export function isMotorTrip(trip: DeliveryTrip): boolean {
-  return trip.motorQty > 0;
+  return trip.lane === "motor";
 }
 
 export function tripBelongsToLane(
   trip: DeliveryTrip,
   lane: DeliveryLane,
 ): boolean {
-  return lane === "tub" ? isTubTrip(trip) : isMotorTrip(trip);
+  return trip.lane === uiLaneToTripLane(lane);
 }
 
 export function filterTrucksByLane(
@@ -60,7 +93,7 @@ export function planForLane(plan: DailyPlan, lane: DeliveryLane): DailyPlan {
 
 /**
  * Scope daily data to one tab: filtered fleet + trips, recomputed summary.
- * Plan object keeps full values for editing; summary uses lane-zeroed plan.
+ * Trips are filtered by durable trip.lane (not by qty inference).
  */
 export function scopeDailyData(
   data: DailyDataResponse,

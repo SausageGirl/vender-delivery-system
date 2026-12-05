@@ -18,6 +18,7 @@ export async function POST(request: Request) {
     const result = await createTrip({
       date: body.date,
       truckId: body.truckId,
+      lane: body.lane,
       tdQty: body.tdQty,
       tbQty: body.tbQty,
       motorQty: body.motorQty,

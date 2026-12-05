@@ -31,7 +31,7 @@ import {
   shiftIsoDate,
 } from "@/lib/calculations";
 import { PARTS, STATUS_META } from "@/lib/constants";
-import { laneLabel, scopeDailyData } from "@/lib/lanes";
+import { laneLabel, scopeDailyData, uiLaneToTripLane } from "@/lib/lanes";
 import type {
   DailyDataResponse,
   DeliveryLane,
@@ -269,17 +269,24 @@ export function DeliveryTrackerApp({ initialData }: DeliveryTrackerAppProps) {
   }): Promise<boolean> => {
     setSubmittingTrip(true);
     try {
+      const tripLane = uiLaneToTripLane(activeLane);
       const res = await fetch("/api/trips", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ date: selectedDate, ...payload }),
+        body: JSON.stringify({
+          date: selectedDate,
+          lane: tripLane,
+          ...payload,
+        }),
       });
       const result = await res.json();
       if (!res.ok) throw new Error(result.error || "บันทึกเที่ยวส่งไม่สำเร็จ");
-      applyServerData(result.data as DailyDataResponse, false);
+      const nextData = result.data as DailyDataResponse;
+      applyServerData(nextData, false);
+      const created = nextData.trips[nextData.trips.length - 1];
       showToast(
         "success",
-        `บันทึกเที่ยวที่ ${(result.data as DailyDataResponse).trips.length} เรียบร้อยแล้ว`,
+        `บันทึกเที่ยวที่ ${created?.tripNumber ?? nextData.trips.length} เรียบร้อยแล้ว`,
       );
       return true;
     } catch (err) {

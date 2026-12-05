@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { AlertTriangle, Save, X } from "lucide-react";
 import { PARTS, STATUS_META } from "@/lib/constants";
-import { isMotorTrip } from "@/lib/lanes";
 import type { DeliveryStatus, DeliveryTrip, Truck } from "@/lib/types";
 
 interface EditTripModalProps {
@@ -57,7 +56,7 @@ export function EditTripModal({
 
   if (!trip) return null;
 
-  const isMotor = isMotorTrip(trip);
+  const isMotor = trip.lane === "motor";
   const laneTrucks = trucks.filter((t) =>
     isMotor ? t.lane === "motor" : t.lane === "tub",
   );

@@ -1,7 +1,10 @@
 export type DeliveryStatus = "waiting" | "in_progress" | "completed";
 
-/** Delivery lane / tab: Tub-Drum vs Motor */
+/** UI / truck fleet lane: Tub-Drum vs Motor */
 export type DeliveryLane = "tub" | "motor";
+
+/** Durable trip path stored on delivery_trips.lane */
+export type TripLane = "tub_drum" | "motor";
 
 export interface Truck {
   id: number;
@@ -36,6 +39,8 @@ export interface DeliveryTrip {
   truckId: number | null;
   driverName: string;
   licensePlate: string;
+  /** Durable tab path — never infer display isolation from qty alone */
+  lane: TripLane;
   tdQty: number;
   tbQty: number;
   motorQty: number;
